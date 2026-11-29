@@ -80,6 +80,7 @@ export const updateOrganizationConfigSchema = z
 				emailFallbackEnabled: z.boolean(),
 				notifyAllGuardians: z.boolean(),
 				sickReportRequiresNote: z.boolean(),
+				requireConsent: z.boolean(),
 			})
 			.partial()
 			.optional(),

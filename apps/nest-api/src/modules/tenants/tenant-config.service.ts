@@ -137,5 +137,6 @@ function toPublicCommunicationPolicy(policy: TenantCommunicationPolicyRecord) {
 		emailFallbackEnabled: policy.emailFallbackEnabled,
 		notifyAllGuardians: policy.notifyAllGuardians,
 		sickReportRequiresNote: policy.sickReportRequiresNote,
+		requireConsent: policy.requireConsent,
 	};
 }

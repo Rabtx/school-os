@@ -15,6 +15,10 @@ export const tenantCommunicationPolicies = pgTable(
 		emailFallbackEnabled: boolean('email_fallback_enabled').notNull().default(true),
 		notifyAllGuardians: boolean('notify_all_guardians').notNull().default(false),
 		sickReportRequiresNote: boolean('sick_report_requires_note').notNull().default(false),
+		/** Message a family on WhatsApp or SMS only once they have agreed to it. */
+		requireConsent: boolean('require_consent').notNull().default(true),
+		/** When families who had not answered were last sent the consent link. */
+		consentLinkSentAt: timestamp('consent_link_sent_at', { withTimezone: true }),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 	},

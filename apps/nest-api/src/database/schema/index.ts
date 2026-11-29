@@ -15,6 +15,7 @@ export * from './campuses.schema';
 export * from './classes.schema';
 export * from './enrollments.schema';
 export * from './gradebook.schema';
+export * from './guardian-consents.schema';
 export * from './guardians.schema';
 export * from './homework-assignments.schema';
 export * from './homework-recipients.schema';

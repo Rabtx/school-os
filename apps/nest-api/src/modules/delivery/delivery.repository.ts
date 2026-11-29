@@ -5,6 +5,7 @@ import { DatabaseService } from '@/database/database.service';
 import {
 	type DeliveryChannel,
 	type DeliveryStatus,
+	guardianConsents,
 	guardians,
 	messageDeliveries,
 	messages,
@@ -91,11 +92,28 @@ export class DeliveryRepository {
 			.select({
 				whatsappEnabled: tenantCommunicationPolicies.whatsappEnabled,
 				smsFallbackEnabled: tenantCommunicationPolicies.smsFallbackEnabled,
+				requireConsent: tenantCommunicationPolicies.requireConsent,
 			})
 			.from(tenantCommunicationPolicies)
 			.where(eq(tenantCommunicationPolicies.tenantId, tenantId))
 			.limit(1);
-		return row ?? { whatsappEnabled: true, smsFallbackEnabled: true };
+		return row ?? { whatsappEnabled: true, smsFallbackEnabled: true, requireConsent: true };
+	}
+
+	/** The guardians among these who said yes to being messaged on a channel. */
+	async findConsented(guardianIds: string[], channel: DeliveryChannel): Promise<Set<string>> {
+		if (guardianIds.length === 0) return new Set();
+		const rows = await this.database.db
+			.select({ guardianId: guardianConsents.guardianId })
+			.from(guardianConsents)
+			.where(
+				and(
+					inArray(guardianConsents.guardianId, guardianIds),
+					eq(guardianConsents.channel, channel),
+					eq(guardianConsents.granted, true),
+				),
+			);
+		return new Set(rows.map((row) => row.guardianId));
 	}
 
 	async findSchoolName(tenantId: string) {

@@ -18,6 +18,7 @@ import { MessagesModule } from '@/modules/messages/messages.module';
 import { NoticesModule } from '@/modules/notices/notices.module';
 import { DeliveryModule } from '@/modules/delivery/delivery.module';
 import { AttendanceAutomationModule } from '@/modules/attendance-automation/attendance-automation.module';
+import { ConsentModule } from '@/modules/consent/consent.module';
 import { RulesModule } from '@/modules/rules/rules.module';
 import { GuardiansModule } from '@/modules/guardians/guardians.module';
 import { HealthModule } from '@/modules/health/health.module';
@@ -60,6 +61,7 @@ import { UsersModule } from '@/modules/users/users.module';
 		NoticesModule,
 		DeliveryModule,
 		AttendanceAutomationModule,
+		ConsentModule,
 		ReportsModule,
 		MembersModule,
 		NavigationModule,

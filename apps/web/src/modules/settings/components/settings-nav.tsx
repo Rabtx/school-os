@@ -5,6 +5,7 @@ import {
 	CheckmarkCircle02Icon,
 	CreditCardIcon,
 	Message01Icon,
+	SecurityCheckIcon,
 	Settings02Icon,
 	UserGroupIcon,
 } from "@hugeicons/core-free-icons";
@@ -51,6 +52,12 @@ const ITEMS: Item[] = [
 		href: "/admin/settings/attendance",
 		label: "Attendance rules",
 		icon: CheckmarkCircle02Icon,
+		permission: PermissionCodes.TENANT_SETTINGS_READ,
+	},
+	{
+		href: "/admin/settings/privacy",
+		label: "Privacy & consent",
+		icon: SecurityCheckIcon,
 		permission: PermissionCodes.TENANT_SETTINGS_READ,
 	},
 	{
