@@ -12,6 +12,7 @@ import { TenantsModule } from '@/modules/tenants/tenants.module';
 import { AttendanceController } from './attendance.controller';
 import { AttendanceRepository } from './attendance.repository';
 import { AttendanceService } from './attendance.service';
+import { GateScansService } from './gate-scans.service';
 
 @Module({
 	imports: [
@@ -26,7 +27,7 @@ import { AttendanceService } from './attendance.service';
 		RulesModule,
 	],
 	controllers: [AttendanceController],
-	providers: [AttendanceRepository, AttendanceService],
+	providers: [AttendanceRepository, AttendanceService, GateScansService],
 	exports: [AttendanceService, AttendanceRepository],
 })
 export class AttendanceModule {}

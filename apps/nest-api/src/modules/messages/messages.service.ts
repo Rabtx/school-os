@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 
-import type { MembershipRecord, MessageDirection } from '@/database/schema';
+import type { MembershipRecord, MessageDirection, MessageKind } from '@/database/schema';
 import { AccessScopeService } from '@/modules/access-scope/access-scope.service';
 import { hasManagementRole } from '@/modules/memberships/membership-roles';
 import { MembershipsService } from '@/modules/memberships/memberships.service';
@@ -33,6 +33,7 @@ export type ThreadView = {
 	lastMessageAt: string;
 	lastMessagePreview: string;
 	lastMessageDirection: MessageDirection;
+	lastMessageKind: MessageKind;
 };
 
 const fullName = (person: { firstName: string; lastName: string }) =>
@@ -74,6 +75,7 @@ export class MessagesService {
 				id: message.id,
 				direction: message.direction,
 				body: message.body,
+				kind: message.kind,
 				channel: message.channel,
 				status: message.status,
 				readAt: message.readAt?.toISOString() ?? null,
@@ -174,6 +176,30 @@ export class MessagesService {
 		});
 	}
 
+	/**
+	 * The attendance rules found the child absent: the alert joins the guardian's thread about them,
+	 * and the outbox sends it on WhatsApp with the `absence_alert` template.
+	 */
+	async sendAbsenceAlert(input: {
+		tenantId: string;
+		guardianId: string;
+		studentId: string;
+		body: string;
+		now?: Date;
+	}) {
+		return this.messages.send({
+			tenantId: input.tenantId,
+			guardianId: input.guardianId,
+			studentId: input.studentId,
+			direction: 'to_family',
+			senderMembershipId: null,
+			body: input.body,
+			channel: 'whatsapp',
+			kind: 'absence_alert',
+			now: input.now,
+		});
+	}
+
 	/** For the sidebar count; the caller scopes it to leadership. */
 	countNeedsReply(tenantId: string) {
 		return this.messages.countNeedsReply(tenantId);
@@ -260,5 +286,6 @@ function toThreadView(row: ThreadRow): ThreadView {
 		lastMessageAt: row.thread.lastMessageAt.toISOString(),
 		lastMessagePreview: row.thread.lastMessagePreview,
 		lastMessageDirection: row.thread.lastMessageDirection,
+		lastMessageKind: row.thread.lastMessageKind,
 	};
 }

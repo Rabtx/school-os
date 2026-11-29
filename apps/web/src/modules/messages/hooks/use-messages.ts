@@ -25,6 +25,17 @@ export function useThreadsQuery(
 	});
 }
 
+/** The Alerts log for a day; `date` empty means the school's today. */
+export function useAlertsQuery(tenantId: string | null, date: string) {
+	const { token } = useAuth();
+	return useQuery({
+		queryKey: messagesQueryKeys.alerts(tenantId ?? "", date),
+		queryFn: () => messagesService.alerts(requireToken(token), tenantId ?? "", date || undefined),
+		enabled: Boolean(token && tenantId),
+		refetchInterval: POLL_MS,
+	});
+}
+
 export function useThreadQuery(tenantId: string | null, threadId: string | null) {
 	const { token } = useAuth();
 	const queryClient = useQueryClient();

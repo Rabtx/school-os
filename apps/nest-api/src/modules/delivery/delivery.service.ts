@@ -6,6 +6,7 @@ import {
 	messageDeliveries,
 } from '@/database/schema';
 import { MessagesService } from '@/modules/messages/messages.service';
+import { clockLabel, localClock, zonedInstant } from '@/modules/rules/attendance-rules';
 import { RulesService } from '@/modules/rules/rules.service';
 import { DeliveryRepository } from './delivery.repository';
 import { toWhatsAppNumber } from './phone';
@@ -24,6 +25,14 @@ const MAX_ATTEMPTS = 4;
 const RETRY_BACKOFF_MS = [60_000, 5 * 60_000, 30 * 60_000];
 const CLAIM_LEASE_MS = 2 * 60_000;
 const SERVICE_WINDOW_MS = 24 * 60 * 60 * 1000;
+/** How long an absence alert may sit unread on WhatsApp before the SMS goes too. */
+export const UNREAD_ALERT_FALLBACK_MS = 15 * 60_000;
+
+function nextIsoDate(isoDate: string): string {
+	const date = new Date(`${isoDate}T00:00:00Z`);
+	date.setUTCDate(date.getUTCDate() + 1);
+	return date.toISOString().slice(0, 10);
+}
 
 type Planned = typeof messageDeliveries.$inferInsert;
 
@@ -44,20 +53,37 @@ export class DeliveryService {
 		@Inject(SMS_PROVIDER) private readonly sms: SmsProvider,
 	) {}
 
-	/** Outbox: a staff member wrote to a family. */
+	/** Outbox: a staff member wrote to a family, or the attendance rules sent an absence alert. */
 	async planForMessage(messageId: string) {
 		const message = await this.deliveries.findMessageForDelivery(messageId);
 		if (!message || message.direction !== 'to_family') return [];
 		const school = await this.deliveries.findSchoolName(message.tenantId);
-		const params = [school, message.studentFirstName, message.body];
+		const recipient = {
+			guardianId: message.guardianId,
+			phone: message.phone,
+			language: message.language,
+		};
+		if (message.kind === 'absence_alert') {
+			const { policy } = await this.rules.getAttendancePolicy(message.tenantId);
+			const time = clockLabel(policy.rollCallClosesAt);
+			return this.plan(
+				message.tenantId,
+				'message',
+				message.messageId,
+				new Date(),
+				'absence_alert',
+				[school, message.studentFirstName, time],
+				[recipient],
+			);
+		}
 		return this.plan(
 			message.tenantId,
 			'message',
 			message.messageId,
 			new Date(),
 			'school_message',
-			params,
-			[{ guardianId: message.guardianId, phone: message.phone, language: message.language }],
+			[school, message.studentFirstName, message.body],
+			[recipient],
 		);
 	}
 
@@ -120,6 +146,7 @@ export class DeliveryService {
 
 	/** Worker: sends what is due. Returns how many it attempted. */
 	async processDue(limit = 100, now = new Date()) {
+		await this.fallBackUnreadAlerts(now, limit);
 		const claimed = await this.deliveries.claimDue(limit, now, CLAIM_LEASE_MS);
 		for (const delivery of claimed) {
 			// oxlint-disable-next-line no-await-in-loop -- providers rate-limit; send one at a time
@@ -159,7 +186,7 @@ export class DeliveryService {
 			return this.sms.send({ to: delivery.toPhone, body: delivery.body });
 		// Inside 24 hours of the guardian's last WhatsApp message, plain text is allowed.
 		if (
-			delivery.sourceType === 'message' &&
+			delivery.template === 'school_message' &&
 			(await this.deliveries.hasOpenWhatsAppWindow(
 				delivery.guardianId,
 				new Date(now.getTime() - SERVICE_WINDOW_MS),
@@ -213,6 +240,31 @@ export class DeliveryService {
 				fallbackForId: delivery.id,
 			},
 		]);
+	}
+
+	/**
+	 * An absence alert nobody has read on WhatsApp after `UNREAD_ALERT_FALLBACK_MS` also goes by SMS,
+	 * when the school has SMS fallback on (Figma: "Not read after 15 min · SMS fallback sent").
+	 */
+	async fallBackUnreadAlerts(now: Date, limit = 100) {
+		const unread = await this.deliveries.findUnreadAlerts(
+			new Date(now.getTime() - UNREAD_ALERT_FALLBACK_MS),
+			limit,
+		);
+		for (const { delivery } of unread) {
+			// oxlint-disable-next-line no-await-in-loop -- each school's SMS switch is looked up in turn
+			await this.fallBackToSms(delivery, now);
+		}
+		return unread.length;
+	}
+
+	/** Alerts log: the absence alerts sent on one school-local day. */
+	async alertsForDay(tenantId: string, date?: string, limit = 500) {
+		const { clock } = await this.rules.getAttendancePolicy(tenantId);
+		const day = date ?? localClock(new Date(), clock.timeZone).date;
+		const from = zonedInstant(day, 0, clock.timeZone);
+		const to = zonedInstant(nextIsoDate(day), 0, clock.timeZone);
+		return { date: day, alerts: await this.deliveries.listAlerts(tenantId, from, to, limit) };
 	}
 
 	private isLive(channel: DeliveryChannel) {

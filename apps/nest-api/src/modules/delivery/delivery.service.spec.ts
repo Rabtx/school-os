@@ -89,6 +89,7 @@ describe('DeliveryService', () => {
 			})),
 			insert: vi.fn(async (rows: unknown[]) => rows),
 			claimDue: vi.fn(async () => [delivery()]),
+			findUnreadAlerts: vi.fn(async () => []),
 			update: vi.fn(async () => ({})),
 			hasOpenWhatsAppWindow: vi.fn(async () => false),
 			applyReceipt: vi.fn(async () => ({
@@ -132,6 +133,54 @@ describe('DeliveryService', () => {
 		repository.findPolicy.mockResolvedValue({ whatsappEnabled: false, smsFallbackEnabled: true });
 		rows = (await service.planForMessage('m1')) as unknown as Record<string, unknown>[];
 		expect(rows[0]).toMatchObject({ status: 'skipped' });
+	});
+
+	it('plans an absence alert on its own template with the roll call time', async () => {
+		repository.findMessageForDelivery.mockResolvedValue({
+			messageId: 'm2',
+			tenantId: 't',
+			direction: 'to_family',
+			kind: 'absence_alert',
+			body: 'Saad is not at school today',
+			threadId: 'th',
+			guardianId: 'g1',
+			phone: '03001234567',
+			language: 'ur',
+			studentFirstName: 'Saad',
+		});
+		const rules = {
+			getAttendancePolicy: vi.fn(async () => ({ policy: { rollCallClosesAt: '08:30' } })),
+		};
+		service = new DeliveryService(
+			repository as unknown as DeliveryRepository,
+			rules as unknown as RulesService,
+			messages as unknown as MessagesService,
+			whatsapp as unknown as WhatsAppProvider,
+			sms as unknown as SmsProvider,
+		);
+		const rows = (await service.planForMessage('m2')) as unknown as Record<string, unknown>[];
+		expect(rows[0]).toMatchObject({
+			template: 'absence_alert',
+			templateParams: ['Greenfield', 'Saad', '8:30 AM'],
+			language: 'ur',
+			status: 'queued',
+		});
+	});
+
+	it('sends an unread absence alert by SMS only when the school allows it', async () => {
+		const unread = delivery({ sourceType: 'message', sourceId: 'm2', template: 'absence_alert' });
+		repository.findUnreadAlerts.mockResolvedValue([{ delivery: unread }]);
+		const now = new Date('2026-10-30T05:00:00Z');
+		expect(await service.fallBackUnreadAlerts(now)).toBe(1);
+		expect(repository.findUnreadAlerts).toHaveBeenCalledWith(new Date('2026-10-30T04:45:00Z'), 100);
+		expect(repository.insert).toHaveBeenCalledWith([
+			expect.objectContaining({ channel: 'sms', fallbackForId: 'd1', status: 'queued' }),
+		]);
+
+		repository.insert.mockClear();
+		repository.findPolicy.mockResolvedValue({ whatsappEnabled: true, smsFallbackEnabled: false });
+		await service.fallBackUnreadAlerts(now);
+		expect(repository.insert).not.toHaveBeenCalled();
 	});
 
 	it('does not send a family’s own message back to them', async () => {

@@ -5,6 +5,7 @@ import { DatabaseService } from '@/database/database.service';
 import {
 	guardians,
 	type MessageChannel,
+	type MessageKind,
 	type MessageDirection,
 	messages,
 	messageThreads,
@@ -171,9 +172,13 @@ export class MessagesRepository {
 		senderMembershipId: string | null;
 		body: string;
 		channel?: MessageChannel;
+		/** Absence alerts are sent by the attendance rules, not by a person. */
+		kind?: MessageKind;
+		/** When it was sent; the scheduled rules pass the time they ran for. */
+		now?: Date;
 	}) {
 		return this.database.db.transaction(async (transaction) => {
-			const now = new Date();
+			const now = input.now ?? new Date();
 			await transaction
 				.insert(messageThreads)
 				.values({
@@ -204,6 +209,7 @@ export class MessagesRepository {
 					senderMembershipId: input.senderMembershipId,
 					body: input.body,
 					channel: input.channel ?? 'app',
+					kind: input.kind ?? 'message',
 					createdAt: now,
 				})
 				.returning();
@@ -215,12 +221,14 @@ export class MessagesRepository {
 					lastMessageAt: now,
 					lastMessagePreview: input.body.replace(/\s+/g, ' ').slice(0, 200),
 					lastMessageDirection: input.direction,
+					lastMessageKind: input.kind ?? 'message',
 					needsReply: input.direction === 'from_family',
 					updatedAt: now,
 				})
 				.where(eq(messageThreads.id, thread.id));
-			// Replying from the school also marks what the family wrote as seen.
-			if (input.direction === 'to_family') {
+			// A person replying for the school also marks what the family wrote as seen; an automatic
+			// alert does not, since nobody at the school has read it.
+			if (input.direction === 'to_family' && (input.kind ?? 'message') === 'message') {
 				await transaction
 					.update(messages)
 					.set({ status: 'read', readAt: now })
@@ -242,6 +250,7 @@ export class MessagesRepository {
 					threadId: thread.id,
 					messageId: message.id,
 					direction: input.direction,
+					kind: input.kind ?? 'message',
 					guardianId: input.guardianId,
 					studentId: input.studentId,
 				},

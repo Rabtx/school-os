@@ -116,3 +116,12 @@ function nextDate(date: string): string {
 	next.setUTCDate(next.getUTCDate() + 1);
 	return next.toISOString().slice(0, 10);
 }
+
+/** "09:00" as "9:00 AM", for messages to families. */
+export function clockLabel(time: string): string {
+	const minutes = toMinutes(time);
+	const hours = Math.floor(minutes / 60);
+	const suffix = hours < 12 ? 'AM' : 'PM';
+	const twelve = hours % 12 === 0 ? 12 : hours % 12;
+	return `${twelve}:${String(minutes % 60).padStart(2, '0')} ${suffix}`;
+}

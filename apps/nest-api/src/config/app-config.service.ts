@@ -161,4 +161,10 @@ export class AppConfigService {
 	get deliveryPollIntervalMs(): number {
 		return this.config.deliveryPollIntervalMs;
 	}
+	get attendanceRulesWorkerEnabled(): boolean {
+		return this.config.attendanceRulesWorkerEnabled;
+	}
+	get attendanceRulesIntervalMs(): number {
+		return this.config.attendanceRulesIntervalMs;
+	}
 }

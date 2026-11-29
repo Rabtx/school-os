@@ -10,9 +10,10 @@ import { ErrorState } from "@/components/states";
 import { ListPage } from "@/components/list-page";
 import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
-import { useTenantContext } from "@/modules/tenants";
+import { PermissionCodes, usePermissions, useTenantContext } from "@/modules/tenants";
 import { useThreadsQuery } from "../hooks/use-messages";
 import { useDebouncedValue } from "../lib/use-debounced-value";
+import { messagesTabs } from "./messages-tabs";
 import { NewMessageDialog } from "./new-message-dialog";
 import { ThreadList } from "./thread-list";
 import { ThreadView } from "./thread-view";
@@ -27,6 +28,7 @@ export function MessagesPage() {
 	const pathname = usePathname();
 	const searchParams = useSearchParams();
 	const { activeTenant } = useTenantContext();
+	const { can } = usePermissions();
 	const tenantId = activeTenant?.id ?? null;
 	const selectedId = searchParams.get("thread");
 	const [filter, setFilter] = useState<"all" | "needs_reply">("all");
@@ -46,7 +48,10 @@ export function MessagesPage() {
 	}
 
 	return (
-		<ListPage title="Messages" tabs={[{ label: "Inbox", href: "/admin/messages", active: true }]}>
+		<ListPage
+			title="Messages"
+			tabs={messagesTabs("inbox", can(PermissionCodes.TENANT_SETTINGS_WRITE))}
+		>
 			<div className="grid h-full min-h-0 grid-cols-1 md:grid-cols-[minmax(300px,372px)_1fr]">
 				<section
 					className={cn(

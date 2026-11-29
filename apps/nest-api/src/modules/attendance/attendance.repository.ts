@@ -110,6 +110,122 @@ export class AttendanceRepository {
 		});
 	}
 
+	/** The day's class session for a section, created if nobody has opened it yet. */
+	async findOrCreateClassSession(
+		tenantId: string,
+		section: { id: string; campusId: string },
+		sessionDate: string,
+	) {
+		await this.database.db
+			.insert(attendanceSessions)
+			.values({
+				tenantId,
+				campusId: section.campusId,
+				sectionId: section.id,
+				sessionType: 'class',
+				sessionDate,
+			})
+			.onConflictDoNothing();
+		const session = await this.findSessionBySectionAndDate(tenantId, section.id, sessionDate);
+		if (!session) throw new Error('Attendance session upsert returned no row');
+		return session;
+	}
+
+	/**
+	 * Records one gate scan. The scan's id makes a resend a no-op. An arrival sets the class mark
+	 * to `outcome` only when nobody has marked the student, or the rules marked them absent; a
+	 * teacher's mark stands.
+	 */
+	async recordGateScan(input: {
+		tenantId: string;
+		session: AttendanceSessionRecord;
+		studentId: string;
+		scanId: string;
+		direction: 'in' | 'out';
+		scannedAt: Date;
+		outcome: 'present' | 'late' | null;
+		scannerMembershipId: string;
+	}): Promise<'present' | 'late' | 'unchanged' | 'recorded' | 'duplicate'> {
+		return this.database.db.transaction(async (transaction) => {
+			const [event] = await transaction
+				.insert(attendanceEvents)
+				.values({
+					tenantId: input.tenantId,
+					sessionId: input.session.id,
+					studentId: input.studentId,
+					eventType: input.direction === 'in' ? 'arrival_scanned' : 'departure_scanned',
+					source: 'gate',
+					sourceEventId: `gate:${input.scanId}`,
+					payload: {
+						scannedAt: input.scannedAt.toISOString(),
+						outcome: input.outcome,
+						scannerMembershipId: input.scannerMembershipId,
+					},
+				})
+				.onConflictDoNothing()
+				.returning({ id: attendanceEvents.id });
+			if (!event) return 'duplicate';
+			if (input.direction === 'out' || !input.outcome) return 'recorded';
+
+			const [existing] = await transaction
+				.select()
+				.from(attendanceMarks)
+				.where(
+					and(
+						eq(attendanceMarks.sessionId, input.session.id),
+						eq(attendanceMarks.studentId, input.studentId),
+					),
+				)
+				.for('update')
+				.limit(1);
+			const replaceable =
+				!existing ||
+				existing.status === 'unknown' ||
+				(existing.status === 'absent' && existing.markedByMembershipId === null);
+			if (!replaceable) return 'unchanged';
+
+			const now = new Date();
+			const [mark] = existing
+				? await transaction
+						.update(attendanceMarks)
+						.set({
+							status: input.outcome,
+							markedAt: input.scannedAt,
+							markedByMembershipId: input.scannerMembershipId,
+							updatedAt: now,
+						})
+						.where(eq(attendanceMarks.id, existing.id))
+						.returning()
+				: await transaction
+						.insert(attendanceMarks)
+						.values({
+							tenantId: input.tenantId,
+							sessionId: input.session.id,
+							studentId: input.studentId,
+							status: input.outcome,
+							markedAt: input.scannedAt,
+							markedByMembershipId: input.scannerMembershipId,
+						})
+						.returning();
+			if (!mark) throw new Error('Gate scan mark write returned no row');
+			await transaction.insert(auditLogs).values({
+				tenantId: input.tenantId,
+				actorMembershipId: input.scannerMembershipId,
+				action: 'attendance.gate_scan',
+				resourceType: 'attendance_mark',
+				resourceId: mark.id,
+				metadata: {
+					sessionId: input.session.id,
+					studentId: input.studentId,
+					status: input.outcome,
+					previousStatus: existing?.status ?? null,
+					scanId: input.scanId,
+				},
+			});
+			return input.outcome;
+		});
+	}
+
 	async markStudents(input: {
 		tenantId: string;
 		session: AttendanceSessionRecord;

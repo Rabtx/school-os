@@ -93,6 +93,9 @@ export const envSchema = z
 		SMS_PROVIDER: z.enum(['sandbox']).default('sandbox'),
 		DELIVERY_WORKER_ENABLED: z.enum(['true', 'false']).optional(),
 		DELIVERY_POLL_INTERVAL_MS: z.coerce.number().int().min(1000).max(300_000).default(5000),
+		/** Auto-mark absent and absence alerts on a clock; on by default outside tests. */
+		ATTENDANCE_RULES_WORKER_ENABLED: z.enum(['true', 'false']).optional(),
+		ATTENDANCE_RULES_INTERVAL_MS: z.coerce.number().int().min(10_000).max(600_000).default(60_000),
 	})
 	.superRefine((env, context) => {
 		if (env.NODE_ENV !== 'production') {

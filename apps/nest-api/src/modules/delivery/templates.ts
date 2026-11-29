@@ -4,7 +4,7 @@ import type { DeliveryLanguage } from '@/database/schema';
  * WhatsApp templates the school's business account must have approved, with the text each one
  * renders (for the log and for SMS). Parameters fill {{1}}, {{2}}… in order.
  */
-export type TemplateName = 'school_message' | 'school_notice';
+export type TemplateName = 'school_message' | 'school_notice' | 'absence_alert';
 
 type Template = {
 	/** Name and body as submitted to Meta; keep both in step with the approved template. */
@@ -24,6 +24,14 @@ export const TEMPLATES: Record<TemplateName, Template> = {
 		body: {
 			en: ([school, title, text]) => `${school} notice: ${title}\n\n${text}`,
 			ur: ([school, title, text]) => `${school} کا اعلان: ${title}\n\n${text}`,
+		},
+	},
+	absence_alert: {
+		body: {
+			en: ([school, child, time]) =>
+				`Assalam o alaikum. ${child} is not at school today (${time}). Please reply here to let ${school} know why.`,
+			ur: ([school, child, time]) =>
+				`السلام علیکم۔ ${child} آج اسکول میں موجود نہیں (${time})۔ براہ کرم یہیں جواب دے کر ${school} کو وجہ بتائیں۔`,
 		},
 	},
 };

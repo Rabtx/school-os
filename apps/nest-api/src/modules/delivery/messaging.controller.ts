@@ -1,12 +1,23 @@
-import { Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
+import {
+	Controller,
+	Get,
+	HttpCode,
+	Param,
+	ParseUUIDPipe,
+	Post,
+	Query,
+	UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
+import { ZodValidationPipe } from '@/common/pipes/zod-validation.pipe';
 import type { AccessTokenPayload } from '@/modules/auth/auth.types';
 import { CurrentUser } from '@/modules/auth/current-user.decorator';
 import { JwtAuthGuard } from '@/modules/auth/jwt-auth.guard';
 import { MembershipsService } from '@/modules/memberships/memberships.service';
 import { TenantGuard } from '@/modules/tenants/tenant.guard';
 import { DeliveryService } from './delivery.service';
+import { type AlertsQuery, alertsQuerySchema } from './messaging.dto';
 
 const uuid = new ParseUUIDPipe({ version: '4' });
 
@@ -49,6 +60,38 @@ export class MessagingController {
 				createdAt: row.createdAt.toISOString(),
 				sentAt: row.sentAt?.toISOString() ?? null,
 				readAt: row.readAt?.toISOString() ?? null,
+			})),
+		};
+	}
+
+	@Get('alerts')
+	@ApiOperation({ summary: 'Absence alerts sent on a day and how each one was delivered' })
+	async alerts(
+		@CurrentUser() user: AccessTokenPayload,
+		@Param('tenantId', uuid) tenantId: string,
+		@Query(new ZodValidationPipe(alertsQuerySchema)) query: AlertsQuery,
+	) {
+		await this.membershipAccess.requireManagementAccess(user.sub, tenantId);
+		const { date, alerts } = await this.delivery.alertsForDay(tenantId, query.date);
+		return {
+			date,
+			alerts: alerts.map((row) => ({
+				id: row.id,
+				threadId: row.threadId,
+				sentAt: row.createdAt.toISOString(),
+				readInApp: row.readAt !== null,
+				replied: row.replied,
+				student: {
+					id: row.studentId,
+					name: `${row.studentFirstName} ${row.studentLastName}`.trim(),
+					sectionName: row.sectionName,
+				},
+				guardian: {
+					id: row.guardianId,
+					name: `${row.guardianFirstName} ${row.guardianLastName}`.trim(),
+				},
+				whatsapp: row.whatsapp,
+				sms: row.sms,
 			})),
 		};
 	}
