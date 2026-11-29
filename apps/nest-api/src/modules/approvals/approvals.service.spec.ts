@@ -60,6 +60,7 @@ describe('ApprovalsService', () => {
 				return current;
 			}),
 			expireDue: vi.fn(async () => 0),
+			queueDecided: vi.fn(async () => undefined),
 			countPending: vi.fn(async () => 1),
 		};
 		handler = {
@@ -160,6 +161,16 @@ describe('ApprovalsService', () => {
 		expect(repository.transition).toHaveBeenLastCalledWith(
 			expect.objectContaining({ audit: expect.objectContaining({ action: 'approvals.approved' }) }),
 		);
+		// The family hears once the undo window has passed, not before.
+		const [, , status, decidedAt, notBefore] = repository.queueDecided.mock.calls[0] as [
+			string,
+			string,
+			string,
+			Date,
+			Date,
+		];
+		expect(status).toBe('approved');
+		expect(notBefore.getTime() - decidedAt.getTime()).toBeGreaterThan(UNDO_WINDOW_MS);
 	});
 
 	it('puts the request back in the queue when applying fails', async () => {
@@ -189,6 +200,13 @@ describe('ApprovalsService', () => {
 		expect(view.status).toBe('declined');
 		expect(view.declined).toBe('Stays. Reason: Mark was right');
 		expect(handler.release).toHaveBeenCalledWith({ tenantId: 'tenant-1' }, current.payload);
+		expect(repository.queueDecided).toHaveBeenCalledWith(
+			'tenant-1',
+			'approval-1',
+			'declined',
+			expect.any(Date),
+			expect.any(Date),
+		);
 	});
 
 	it('undoes inside the window and reverses the effect', async () => {

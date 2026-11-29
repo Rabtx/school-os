@@ -18,7 +18,7 @@ export type MessageDirection = 'to_family' | 'from_family';
 export type MessageChannel = 'app' | 'whatsapp' | 'sms';
 export type MessageStatus = 'sent' | 'delivered' | 'read' | 'failed';
 /** An ordinary message, or one the school's attendance rules sent on their own. */
-export type MessageKind = 'message' | 'absence_alert' | 'privacy_notice';
+export type MessageKind = 'message' | 'absence_alert' | 'privacy_notice' | 'request_update';
 
 /**
  * One conversation between the school and a guardian about one child (Messages, Figma

@@ -27,6 +27,12 @@ export type ApprovalEffect = {
 	undo: Record<string, unknown>;
 };
 
+/** How a request ended, for telling the person who asked. */
+export type DecisionOutcome =
+	| { status: 'approved'; headline: string }
+	| { status: 'declined'; reason: string }
+	| { status: 'expired' };
+
 export type PreparedRequest<P> = {
 	payload: P;
 	dedupeKey: string;
@@ -64,4 +70,9 @@ export interface ApprovalHandler<Input = unknown, Payload = unknown> {
 	expired(payload: Payload): { summary: string; facts: ApprovalFact[] };
 	/** One line for the Declined state and the requester. */
 	declined(payload: Payload, reason: string): string;
+	/**
+	 * Optional: what to tell the family once the request is decided, for requests a guardian
+	 * makes. Sent in their thread about the child after the undo window, never if it was undone.
+	 */
+	familyUpdate?(payload: Payload, outcome: DecisionOutcome): { studentId: string; text: string };
 }
