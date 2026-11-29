@@ -21,7 +21,8 @@ export type Student = {
 	postalCode: string | null;
 	country: string | null;
 	bloodGroup: string | null;
-	medicalNotes: string | null;
+	/** The notes are only returned by opening them with a reason (medical-notes-dialog). */
+	hasMedicalNotes: boolean;
 	emergencyContactName: string | null;
 	emergencyContactPhone: string | null;
 	admittedOn: string | null;

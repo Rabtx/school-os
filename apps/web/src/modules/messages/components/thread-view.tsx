@@ -9,7 +9,13 @@ import { useToast } from "@school-os/ui/components/toaster";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { useReplyMutation, useThreadQuery } from "../hooks/use-messages";
-import { dayHeading, groupByDay, guardianLine, messageMeta } from "../lib/message-format";
+import {
+	dayHeading,
+	groupByDay,
+	guardianLine,
+	messageMeta,
+	systemLabel,
+} from "../lib/message-format";
 import type { ThreadDetail } from "../types/messages.types";
 
 /** One conversation (Figma `77:66449`, right): header, messages by day, and the reply box. */
@@ -134,9 +140,9 @@ function Conversation({
 													: "bg-dashboard-hover text-dashboard-text-primary",
 											)}
 										>
-											{message.kind === "absence_alert" ? (
+											{systemLabel(message.kind) ? (
 												<p className="mb-1 text-[12px] text-dashboard-text-secondary">
-													Absence alert · WhatsApp template
+													{systemLabel(message.kind)}
 												</p>
 											) : null}
 											{message.body}

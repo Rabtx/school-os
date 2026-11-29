@@ -58,6 +58,9 @@ export type TenantSettingsConfig = {
 	attendanceGraceMinutes: number;
 	quietHoursStart: string;
 	quietHoursEnd: string;
+	/** Who may open medical notes: leadership, or also the class teacher. */
+	medicalAccess: "leadership" | "leadership_and_class_teacher";
+	notifyFamilyOnMedicalAccess: boolean;
 };
 
 export type TenantBrandingConfig = {

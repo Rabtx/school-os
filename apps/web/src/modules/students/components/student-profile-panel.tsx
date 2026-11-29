@@ -10,14 +10,15 @@ import {
 	DrawerTitle,
 } from "@school-os/ui/components/drawer";
 import { Spinner } from "@school-os/ui/components/spinner";
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Avatar } from "@rabtx/ui/avatar";
 import { cn } from "@/lib/utils";
 import { useStudentAttendanceHistoryQuery } from "@/modules/attendance/hooks/use-attendance-queries";
-import { PermissionCodes, usePermissions } from "@/modules/tenants";
+import { PermissionCodes, useOrganizationConfigQuery, usePermissions } from "@/modules/tenants";
 import { useStudentEnrollmentsQuery, useStudentQuery } from "../hooks/use-student-queries";
 import { studentStatusTone } from "../utils/student-ui.utils";
 import { StudentAvatar } from "./student-avatar";
+import { MedicalNotesPanel } from "./medical-notes-panel";
 import { StudentIdCard } from "./student-id-card";
 
 type Props = {
@@ -61,6 +62,11 @@ export function StudentProfilePanel({
 }: Props) {
 	const { can } = usePermissions();
 	const enabled = open && Boolean(studentId);
+	const [medicalOpen, setMedicalOpen] = useState(false);
+	const organizationConfig = useOrganizationConfigQuery(
+		tenantId,
+		enabled && can(PermissionCodes.TENANT_SETTINGS_READ),
+	);
 	const studentQuery = useStudentQuery(tenantId, studentId || null, enabled);
 	const enrollmentsQuery = useStudentEnrollmentsQuery(tenantId, studentId || null, enabled);
 	const historyQuery = useStudentAttendanceHistoryQuery(
@@ -287,6 +293,39 @@ export function StudentProfilePanel({
 									))}
 								</dl>
 							</section>
+
+							{student.hasMedicalNotes ? (
+								<section>
+									<SectionLabel>Medical notes</SectionLabel>
+									<div className="overflow-hidden rounded-[10px] border border-dashboard-border">
+										{medicalOpen ? (
+											<MedicalNotesPanel
+												key={student.id}
+												tenantId={tenantId}
+												studentId={student.id}
+												studentName={`${student.firstName} ${student.lastName}`.trim()}
+												familyIsTold={
+													organizationConfig.data?.settings.notifyFamilyOnMedicalAccess ?? null
+												}
+												onClose={() => setMedicalOpen(false)}
+											/>
+										) : (
+											<div className="flex items-center gap-3 px-3 py-2.5">
+												<p className="min-w-0 flex-1 text-[13px] text-dashboard-text-secondary">
+													Private to the family. Opening them is logged.
+												</p>
+												<button
+													type="button"
+													onClick={() => setMedicalOpen(true)}
+													className="inline-flex h-8 shrink-0 items-center rounded-[6px] border border-dashboard-border-strong px-3 font-medium text-[13px] text-dashboard-text-primary hover:bg-dashboard-hover"
+												>
+													Open medical notes
+												</button>
+											</div>
+										)}
+									</div>
+								</section>
+							) : null}
 
 							<section>
 								<SectionLabel>ID card</SectionLabel>

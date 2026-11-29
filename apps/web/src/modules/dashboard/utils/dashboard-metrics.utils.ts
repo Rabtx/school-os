@@ -127,9 +127,7 @@ function buildRecentAdmissions(
 				source: mapStudentSource(student),
 				note: student.previousSchool?.trim()
 					? `Transfer from ${student.previousSchool}`
-					: student.medicalNotes?.trim()
-						? student.medicalNotes
-						: "Active student record",
+					: "Active student record",
 			};
 		});
 }

@@ -1,5 +1,7 @@
 export type MessageDirection = "to_family" | "from_family";
 export type Viewer = "school" | "family";
+/** Absence alerts and privacy notices are sent by the school's systems, not by a person. */
+export type MessageKind = "message" | "absence_alert" | "privacy_notice";
 
 export type ThreadSummary = {
 	id: string;
@@ -10,7 +12,7 @@ export type ThreadSummary = {
 	lastMessageAt: string;
 	lastMessagePreview: string;
 	lastMessageDirection: MessageDirection;
-	lastMessageKind: "message" | "absence_alert";
+	lastMessageKind: MessageKind;
 };
 
 export type ThreadList = { viewer: Viewer; threads: ThreadSummary[] };
@@ -20,7 +22,7 @@ export type ThreadMessage = {
 	direction: MessageDirection;
 	body: string;
 	/** Absence alerts are sent by the school's attendance rules, not by a person. */
-	kind: "message" | "absence_alert";
+	kind: MessageKind;
 	channel: "app" | "whatsapp" | "sms";
 	status: "sent" | "delivered" | "read" | "failed";
 	readAt: string | null;

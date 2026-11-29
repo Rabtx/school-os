@@ -25,7 +25,7 @@ export function linkedStudentToCardStudent(
 		postalCode: null,
 		country: null,
 		bloodGroup: null,
-		medicalNotes: null,
+		hasMedicalNotes: false,
 		emergencyContactName: null,
 		emergencyContactPhone: null,
 		admittedOn: child.admittedOn,
