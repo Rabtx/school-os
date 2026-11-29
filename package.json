@@ -29,6 +29,7 @@
 		"ci:typecheck": "bun run typecheck",
 		"ci:build": "bun run build",
 		"ci:test": "bun run test:coverage",
+		"ci:e2e:api": "cd apps/nest-api && bun run db:migrate && bun run test:e2e && bun run test:integration",
 		"ci:e2e:web": "bun run test:e2e:web",
 		"scripts:lint": "shellcheck scripts/bash/*.sh scripts/bash/tests/*.sh scripts/git-hooks/*.sh scripts/architecture/*.sh && (ruff check scripts/python 2>/dev/null || true)",
 		"scripts:format": "shfmt -i 4 -w scripts/bash/*.sh scripts/bash/tests/*.sh scripts/git-hooks/*.sh scripts/architecture/*.sh || true",
