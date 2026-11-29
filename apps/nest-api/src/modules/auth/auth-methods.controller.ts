@@ -15,6 +15,7 @@ import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
 import type { Request, Response } from 'express';
 
 import { AuthService } from './auth.service';
+import { PhoneSignInService } from './phone-sign-in.service';
 import type { ClientAuthSession } from './auth.types';
 import { CsrfGuard } from './csrf.guard';
 import {
@@ -22,6 +23,8 @@ import {
 	EmailBodyDto,
 	GoogleCredentialBodyDto,
 	MagicLinkBodyDto,
+	PhoneBodyDto,
+	PhoneVerifyBodyDto,
 	PasskeyAuthenticationBodyDto,
 	PasskeyOptionsBodyDto,
 } from './dto/auth.dto';
@@ -35,6 +38,7 @@ export class AuthMethodsController {
 	constructor(
 		private readonly auth: AuthService,
 		private readonly refreshCookie: RefreshCookieService,
+		private readonly phoneSignIn: PhoneSignInService,
 	) {}
 
 	@Get()
@@ -71,6 +75,27 @@ export class AuthMethodsController {
 		@Res({ passthrough: true }) response: Response,
 	): Promise<ClientAuthSession> {
 		const result = await this.auth.consumeMagicLink(body.token, metadata(request));
+		return presentSession(this.auth, this.refreshCookie, request, response, result);
+	}
+
+	@Post('phone/request')
+	@Throttle({ default: { limit: 3, ttl: 60_000 } })
+	@HttpCode(HttpStatus.ACCEPTED)
+	@ApiOperation({ summary: 'Send a sign-in code by SMS to a parent’s mobile number' })
+	requestPhoneCode(@Body() body: PhoneBodyDto) {
+		return this.phoneSignIn.requestCode(body.phone);
+	}
+
+	@Post('phone/verify')
+	@Throttle({ default: { limit: 8, ttl: 60_000 } })
+	@HttpCode(HttpStatus.OK)
+	@ApiOperation({ summary: 'Sign in with the code sent to a parent’s mobile number' })
+	async verifyPhoneCode(
+		@Body() body: PhoneVerifyBodyDto,
+		@Req() request: Request,
+		@Res({ passthrough: true }) response: Response,
+	): Promise<ClientAuthSession> {
+		const result = await this.phoneSignIn.verifyCode(body.phone, body.code, metadata(request));
 		return presentSession(this.auth, this.refreshCookie, request, response, result);
 	}
 

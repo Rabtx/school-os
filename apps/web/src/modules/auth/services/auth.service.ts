@@ -58,6 +58,10 @@ export const authService = {
 		apiClient.post<AuthChallengeResult>("/auth/methods/magic-link/request", { email }),
 	consumeMagicLink: (token: string) =>
 		apiClient.post<AuthSession>("/auth/methods/magic-link/consume", { token }),
+	requestPhoneCode: (phone: string) =>
+		apiClient.post<AuthChallengeResult>("/auth/methods/phone/request", { phone }),
+	verifyPhoneCode: (input: { phone: string; code: string }) =>
+		apiClient.post<AuthSession>("/auth/methods/phone/verify", input),
 	providers: () => apiClient.get<GoogleProviders>("/auth/methods"),
 	googleLogin: (credential: string) =>
 		apiClient.post<AuthSession>("/auth/methods/google", { credential }),

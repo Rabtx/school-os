@@ -479,6 +479,11 @@ export class AuthService {
 			: this.toClientSession(result, includeRefreshToken);
 	}
 
+	/** A session for a user another sign-in method has already proven (phone codes). */
+	createSessionForUser(user: UserRecord, metadata: RequestMetadata): Promise<AuthSessionResult> {
+		return this.createSession(user, metadata);
+	}
+
 	private async createSession(
 		user: UserRecord,
 		metadata: RequestMetadata,

@@ -29,6 +29,7 @@ export * from './notices.schema';
 export * from './outbox-events.schema';
 export * from './passkeys.schema';
 export * from './permissions.schema';
+export * from './phone-challenges.schema';
 export * from './role-permissions.schema';
 export * from './roles.schema';
 export * from './section-subjects.schema';

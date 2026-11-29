@@ -21,6 +21,21 @@ export function useMagicLinkRequestMutation() {
 	return useMutation({ mutationFn: (email: string) => authService.requestMagicLink(email) });
 }
 
+export function usePhoneCodeRequestMutation() {
+	return useMutation({ mutationFn: (phone: string) => authService.requestPhoneCode(phone) });
+}
+
+export function usePhoneSignInMutation() {
+	const { establishSession } = useAuth();
+	return useMutation({
+		mutationFn: async (input: { phone: string; code: string }) => {
+			const session = await authService.verifyPhoneCode(input);
+			establishSession(session);
+			return session;
+		},
+	});
+}
+
 export function useMagicLinkConsumeMutation() {
 	const { consumeMagicLink } = useAuth();
 	return useMutation({ mutationFn: (token: string) => consumeMagicLink(token) });

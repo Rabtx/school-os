@@ -44,6 +44,15 @@ export const changePasswordBodySchema = z
 export const challengeTokenBodySchema = z
 	.object({ challengeToken: z.string().min(20).max(512), code: z.string().min(6).max(32) })
 	.strict();
+/** Any way a parent might type their mobile number; the service normalises it. */
+const phoneSchema = z
+	.string()
+	.trim()
+	.min(7)
+	.max(24)
+	.regex(/^[\d\s()+-]+$/, 'Enter a phone number');
+export const phoneBodySchema = z.object({ phone: phoneSchema }).strict();
+export const phoneVerifyBodySchema = z.object({ phone: phoneSchema, code: otpSchema }).strict();
 export const magicLinkBodySchema = z.object({ token: z.string().min(20).max(512) }).strict();
 export const totpCodeBodySchema = z.object({ code: z.string().min(6).max(32) }).strict();
 export const googleCredentialBodySchema = z
@@ -110,6 +119,15 @@ export class ChangePasswordBodyDto {
 export class ChallengeTokenBodyDto {
 	static schema = challengeTokenBodySchema;
 	challengeToken!: string;
+	code!: string;
+}
+export class PhoneBodyDto {
+	static schema = phoneBodySchema;
+	phone!: string;
+}
+export class PhoneVerifyBodyDto {
+	static schema = phoneVerifyBodySchema;
+	phone!: string;
 	code!: string;
 }
 export class MagicLinkBodyDto {

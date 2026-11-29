@@ -49,6 +49,17 @@ export class AuthCryptoService {
 		return safeHashEquals(this.hashOtp(purpose, email, code), expectedHash);
 	}
 
+	/** A phone sign-in code, bound to the number it was sent to. */
+	hashPhoneOtp(phone: string, code: string): string {
+		return createHmac('sha256', this.config.authTokenSecret)
+			.update(`phone_sign_in:${phone}:${code}`)
+			.digest('hex');
+	}
+
+	verifyPhoneOtp(phone: string, code: string, expectedHash: string): boolean {
+		return safeHashEquals(this.hashPhoneOtp(phone, code), expectedHash);
+	}
+
 	createChallengeToken(challengeId: string): string {
 		return `${challengeId}.${randomBytes(32).toString('base64url')}`;
 	}
