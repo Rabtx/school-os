@@ -5,7 +5,7 @@ type: feature
 from: pm
 to: backend
 priority: high
-status: doing
+status: done
 assignee: backend
 reviewer: none
 parent: none
@@ -15,7 +15,7 @@ worktree: none
 scope: ["apps/nest-api/src/modules/notifications/**"]
 allowed_shared: []
 created: 2026-10-27
-updated: 2026-10-28
+updated: 2026-11-29
 ---
 
 ## What
@@ -69,3 +69,9 @@ The attendance policy (`apps/nest-api/src/modules/rules`) already decides the ti
 
 ## Resolution
 
+PR A (the delivery pipeline: providers, templates, receipts webhook, worker with retries and SMS
+fallback, status card) shipped in #128.
+
+PR B was never started: running the attendance rules on a schedule (auto-mark absent, absence
+alerts with the unread SMS fallback, gate scans) and the Messages "Alerts log" tab. Moved to
+`open/2026-11-29-attendance-rules-on-schedule.md` (`str-attendance-rules-on-schedule`).

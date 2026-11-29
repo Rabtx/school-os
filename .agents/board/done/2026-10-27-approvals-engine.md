@@ -5,7 +5,7 @@ type: feature
 from: pm
 to: backend
 priority: high
-status: doing
+status: done
 assignee: backend
 reviewer: none
 parent: none
@@ -15,7 +15,7 @@ worktree: none
 scope: ["apps/nest-api/src/modules/approvals/**", "apps/web/src/modules/approvals/**"]
 allowed_shared: []
 created: 2026-10-27
-updated: 2026-10-28
+updated: 2026-11-29
 ---
 
 ## What
@@ -67,3 +67,9 @@ Start with notices, leave and marks changes as approval types; audit every decis
 
 ## Resolution
 
+Shipped in #124 (engine, typed registry, queue screen, `attendance_change`) and #125 (`leave`
+and `marks_change`, closed tests locked for teachers). Notices as an approval type landed with
+`str-messages-and-notices` in #127.
+
+One item from **Left** did not ship: telling the teacher or guardian by WhatsApp when their request
+is decided. Moved to `open/2026-11-29-approval-decision-alerts.md` (`str-approval-decision-alerts`).

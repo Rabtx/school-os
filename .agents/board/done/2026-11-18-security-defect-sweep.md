@@ -5,7 +5,7 @@ type: bug
 from: reviewer
 to: backend
 priority: high
-status: doing
+status: done
 assignee: vale
 reviewer: none
 parent: none
@@ -15,7 +15,7 @@ worktree: /home/grid/Projects/.grid-worktrees/school-os/chat-4ab827c4
 scope: ["apps/nest-api/src/modules/memberships/**", "apps/nest-api/src/modules/tenants/tenants.service.ts", "apps/nest-api/src/modules/authorization/**"]
 allowed_shared: []
 created: 2026-11-18
-updated: 2026-11-18
+updated: 2026-11-29
 ---
 
 ## What
@@ -117,3 +117,5 @@ Review: pending — requested on PR #133 (https://github.com/Rabtx/school-os/pul
 in doing/ until the review outcome is recorded.
 
 Commit: `3525d9c`
+
+Merged to `main` as #133 on 2026-11-25.
