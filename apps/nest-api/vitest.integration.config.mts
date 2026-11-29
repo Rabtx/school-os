@@ -14,6 +14,8 @@ export default defineConfig({
     env: {
       JWT_SECRET: 'test-only-jwt-secret-0123456789abcdef',
       AUTH_TOKEN_SECRET: 'test-only-token-secret-0123456789abcdef',
+      // The specs read sign-in codes from the response instead of an inbox.
+      AUTH_DEV_EXPOSE_CODES: 'true',
     },
     include: ['test/**/*.integration-spec.ts'],
     fileParallelism: false,
