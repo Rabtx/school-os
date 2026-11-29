@@ -11,7 +11,7 @@ Consistency, fast feedback, and automation across TS, Rust, Bash, and Python.
 | **Git hooks** | Lefthook: format, lint, typecheck, large-files, secrets, commit-msg (see `scripts/git-hooks/`) |
 | **Task runner** | Bun scripts via `bun run <task>` (see root `package.json`) |
 | **Editor consistency** | `.editorconfig`: LF, indent, charset, final newline |
-| **CI** | `.github/workflows/ci.yml`: split quality gates (lint, typecheck, coverage tests, web e2e) on push/PR to `main` |
+| **CI** | `.github/workflows/ci.yml`: split quality gates (lint, typecheck, coverage tests, API e2e against Postgres, web e2e) on push/PR to `main` |
 | **CD** | `.github/workflows/cd.yml`: staged deploy workflow template (staging on `main`, production on version tags) |
 | **Dev Container** | `.devcontainer/`: reproducible env (Bun, Rust, Python, shell tools). Reopen in Container; see `.devcontainer/README.md` |
 

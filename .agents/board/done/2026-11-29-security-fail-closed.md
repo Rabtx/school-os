@@ -5,7 +5,7 @@ type: bug
 from: reviewer
 to: backend
 priority: high
-status: doing
+status: done
 assignee: backend
 reviewer: none
 parent: none
@@ -57,3 +57,5 @@ Done when the PR merges with unit, e2e and integration tests green.
 
 ## Resolution
 
+Merged to `main` as #134 on 2026-11-29 (squash `e7cee5b`), with #129 merged after it. On the new
+`main`: unit 252/252, e2e 17/17, integration 5/5, typecheck 7/7.
