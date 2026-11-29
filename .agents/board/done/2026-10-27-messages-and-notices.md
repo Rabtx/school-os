@@ -5,7 +5,7 @@ type: feature
 from: pm
 to: backend
 priority: high
-status: doing
+status: done
 assignee: backend
 reviewer: none
 parent: none
@@ -15,7 +15,7 @@ worktree: none
 scope: ["apps/nest-api/src/modules/messages/**", "apps/nest-api/src/modules/notices/**", "apps/web/src/modules/messages/**"]
 allowed_shared: []
 created: 2026-10-27
-updated: 2026-10-29
+updated: 2026-11-29
 ---
 
 ## What
@@ -67,3 +67,9 @@ Notices go through approvals; delivery goes through the outbox; parents only see
 
 ## Resolution
 
+Shipped in #126 (messages, inbox, read state, needs-reply count) and #127 (notices to parents,
+classes and staff, direct or through approvals, with read state). WhatsApp delivery of both landed
+in #128 under `str-whatsapp-delivery`.
+
+Not built: announcement banners (`295:158046`), notice templates and scheduled notices. Moved to
+`open/2026-11-29-notice-banners-and-scheduling.md` (`str-notice-banners-and-scheduling`).
