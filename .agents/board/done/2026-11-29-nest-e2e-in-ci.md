@@ -5,7 +5,7 @@ type: risk
 from: reviewer
 to: qa
 priority: high
-status: open
+status: done
 assignee: none
 reviewer: none
 parent: none
@@ -53,3 +53,10 @@ Done when a PR that breaks `AppModule` boot fails CI.
 
 ## Resolution
 
+New `e2e-api` job in `.github/workflows/ci.yml` (after lint and typecheck) with a
+`postgres:16-alpine` service. It runs the new root script `ci:e2e:api`: `db:migrate`, then
+`test:e2e` and `test:integration` in `apps/nest-api`.
+
+Checked locally on a fresh Postgres 16 database: migrations apply, e2e 17/17, integration 5/5.
+With the `import type { AppConfigService }` bug put back in `profiles.controller.ts`, the script
+exits 1. Making `e2e-api` a required check is a branch-protection setting for the repo owner.

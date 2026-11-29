@@ -26,9 +26,9 @@ in that file (roles, AI layer, modules, learning loop) and the audits in `plans/
 | Phase | Outcome | Status |
 | --- | --- | --- |
 | 1. Starter baseline | Agent conventions, toolchain, deps, rabtx tokens from Figma | Done (PR #101) |
-| 2. Backend hardening | Fail-closed tenancy, record scope, reliable outbox, audit retention, Docker migrations | In review; follow-ups in cards |
-| 3. Web reskin | App shell and existing screens rebuilt to the Figma frames on `@rabtx/ui` | In progress (PR #103) |
-| 4. Trust loop | Approvals engine, rules engine, notices and messages, real WhatsApp delivery, consent, phone OTP | |
+| 2. Backend hardening | Fail-closed tenancy, record scope, reliable outbox, audit retention, Docker migrations | Done; security sweeps #129–#134. Follow-ups: `schema-integrity`, `api-validation`, `query-performance`, `web-server-auth` |
+| 3. Web reskin | App shell and existing screens rebuilt to the Figma frames on `@rabtx/ui` | Done (#103–#122) |
+| 4. Trust loop | Approvals engine, rules engine, notices and messages, real WhatsApp delivery, consent, phone OTP | In progress: rules, approvals, messages, notices, WhatsApp shipped (#123–#128) |
 | 5. Phones | Expo parent app, teacher app, offline gate scanner | |
 | 6. AI layer | Tool registry, drafts into approvals, RAG over school knowledge, school memory, voice, evals | |
 | 7. Learning loop | Tests, AI checker, publish marks, report cards, parent summaries | |
