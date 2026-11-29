@@ -4,6 +4,7 @@ import { attendancePolicySchema, defaultAttendancePolicy } from './attendance-po
 import {
 	absenceAlertAt,
 	canTeacherChangeMarks,
+	clockLabel,
 	classifyScan,
 	fromMinutes,
 	isAutoAbsentDue,
@@ -167,5 +168,12 @@ describe('absence alerts', () => {
 		expect(isQuietTime(toMinutes('06:59'), '22:00', '07:00')).toBe(true);
 		expect(isQuietTime(toMinutes('07:00'), '22:00', '07:00')).toBe(false);
 		expect(isQuietTime(toMinutes('12:00'), '12:00', '12:00')).toBe(false);
+	});
+
+	it('labels clock times for families', () => {
+		expect(clockLabel('09:00')).toBe('9:00 AM');
+		expect(clockLabel('00:05')).toBe('12:05 AM');
+		expect(clockLabel('12:30')).toBe('12:30 PM');
+		expect(clockLabel('13:45')).toBe('1:45 PM');
 	});
 });

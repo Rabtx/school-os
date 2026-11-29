@@ -17,6 +17,8 @@ import { tenants } from './tenants.schema';
 export type MessageDirection = 'to_family' | 'from_family';
 export type MessageChannel = 'app' | 'whatsapp' | 'sms';
 export type MessageStatus = 'sent' | 'delivered' | 'read' | 'failed';
+/** An ordinary message, or one the school's attendance rules sent on their own. */
+export type MessageKind = 'message' | 'absence_alert';
 
 /**
  * One conversation between the school and a guardian about one child (Messages, Figma
@@ -73,12 +75,16 @@ export const messages = pgTable(
 			onDelete: 'set null',
 		}),
 		body: text('body').notNull(),
+		kind: varchar('kind', { length: 24 }).$type<MessageKind>().notNull().default('message'),
 		channel: varchar('channel', { length: 16 }).$type<MessageChannel>().notNull().default('app'),
 		status: varchar('status', { length: 16 }).$type<MessageStatus>().notNull().default('sent'),
 		readAt: timestamp('read_at', { withTimezone: true }),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 	},
-	(table) => [index('messages_thread_created_idx').on(table.threadId, table.createdAt)],
+	(table) => [
+		index('messages_thread_created_idx').on(table.threadId, table.createdAt),
+		index('messages_tenant_kind_created_idx').on(table.tenantId, table.kind, table.createdAt),
+	],
 );
 
 export type MessageThreadRecord = typeof messageThreads.$inferSelect;

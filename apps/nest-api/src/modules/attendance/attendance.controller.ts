@@ -2,6 +2,7 @@ import {
 	Body,
 	Controller,
 	Get,
+	HttpCode,
 	Param,
 	ParseUUIDPipe,
 	Post,
@@ -32,13 +33,30 @@ import {
 	studentHistoryQuerySchema,
 } from './attendance.dto';
 import { AttendanceService } from './attendance.service';
+import { type GateScansInput, gateScansSchema } from './gate-scans.dto';
+import { GateScansService } from './gate-scans.service';
 
 @ApiTags('Attendance')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, TenantGuard, PermissionsGuard)
 @Controller({ path: 'tenants/:tenantId/attendance', version: '1' })
 export class AttendanceController {
-	constructor(private readonly attendance: AttendanceService) {}
+	constructor(
+		private readonly attendance: AttendanceService,
+		private readonly gateScans: GateScansService,
+	) {}
+
+	@Post('gate-scans')
+	@HttpCode(200)
+	@RequirePermissions(PermissionCodes.ATTENDANCE_MARK)
+	@ApiOperation({ summary: 'Record gate scans; a batch from an offline scanner is safe to resend' })
+	recordGateScans(
+		@CurrentUser() user: AccessTokenPayload,
+		@Param('tenantId', new ParseUUIDPipe({ version: '4' })) tenantId: string,
+		@Body(new ZodValidationPipe(gateScansSchema)) body: GateScansInput,
+	) {
+		return this.gateScans.record(user.sub, tenantId, body);
+	}
 
 	@Post('sessions')
 	@RequirePermissions(PermissionCodes.ATTENDANCE_READ)

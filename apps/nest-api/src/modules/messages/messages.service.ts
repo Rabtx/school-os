@@ -74,6 +74,7 @@ export class MessagesService {
 				id: message.id,
 				direction: message.direction,
 				body: message.body,
+				kind: message.kind,
 				channel: message.channel,
 				status: message.status,
 				readAt: message.readAt?.toISOString() ?? null,
@@ -171,6 +172,30 @@ export class MessagesService {
 			senderMembershipId: input.guardianMembershipId,
 			body: input.body,
 			channel: 'whatsapp',
+		});
+	}
+
+	/**
+	 * The attendance rules found the child absent: the alert joins the guardian's thread about them,
+	 * and the outbox sends it on WhatsApp with the `absence_alert` template.
+	 */
+	async sendAbsenceAlert(input: {
+		tenantId: string;
+		guardianId: string;
+		studentId: string;
+		body: string;
+		now?: Date;
+	}) {
+		return this.messages.send({
+			tenantId: input.tenantId,
+			guardianId: input.guardianId,
+			studentId: input.studentId,
+			direction: 'to_family',
+			senderMembershipId: null,
+			body: input.body,
+			channel: 'whatsapp',
+			kind: 'absence_alert',
+			now: input.now,
 		});
 	}
 

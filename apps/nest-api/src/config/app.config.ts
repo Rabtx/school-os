@@ -69,6 +69,8 @@ export type AppConfig = {
 	smsProvider: 'sandbox';
 	deliveryWorkerEnabled: boolean;
 	deliveryPollIntervalMs: number;
+	attendanceRulesWorkerEnabled: boolean;
+	attendanceRulesIntervalMs: number;
 };
 
 export function createAppConfig(env: Env = parseEnv()): AppConfig {
@@ -174,5 +176,10 @@ export function createAppConfig(env: Env = parseEnv()): AppConfig {
 				? env.DELIVERY_WORKER_ENABLED === 'true'
 				: env.NODE_ENV !== 'test',
 		deliveryPollIntervalMs: env.DELIVERY_POLL_INTERVAL_MS,
+		attendanceRulesWorkerEnabled:
+			env.ATTENDANCE_RULES_WORKER_ENABLED !== undefined
+				? env.ATTENDANCE_RULES_WORKER_ENABLED === 'true'
+				: env.NODE_ENV !== 'test',
+		attendanceRulesIntervalMs: env.ATTENDANCE_RULES_INTERVAL_MS,
 	};
 }

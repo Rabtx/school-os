@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { and, desc, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, lt, lte, sql } from 'drizzle-orm';
 
 import { DatabaseService } from '@/database/database.service';
 import {
@@ -17,6 +17,21 @@ import {
 	tenantMessagingChannels,
 	tenants,
 } from '@/database/schema';
+
+/** The newest delivery of a message on one channel, as JSON for the alerts log. */
+const latestDelivery = (channel: DeliveryChannel) => sql<{
+	status: DeliveryStatus;
+	error: string | null;
+	sentAt: string | null;
+	deliveredAt: string | null;
+	readAt: string | null;
+} | null>`(
+	select json_build_object('status', d.status, 'error', d.error, 'sentAt', d.sent_at,
+		'deliveredAt', d.delivered_at, 'readAt', d.read_at)
+	from message_deliveries d
+	where d.source_type = 'message' and d.source_id = ${messages.id} and d.channel = ${channel}
+	order by d.created_at desc limit 1
+)`;
 
 /** Receipts only move a delivery forward: read never goes back to delivered. */
 const STATUS_RANK: Record<DeliveryStatus, number> = {
@@ -99,6 +114,7 @@ export class DeliveryRepository {
 				messageId: messages.id,
 				tenantId: messages.tenantId,
 				direction: messages.direction,
+				kind: messages.kind,
 				body: messages.body,
 				threadId: messageThreads.id,
 				guardianId: guardians.id,
@@ -301,6 +317,72 @@ export class DeliveryRepository {
 			.from(messageDeliveries)
 			.where(and(eq(messageDeliveries.tenantId, tenantId), gte(messageDeliveries.createdAt, since)))
 			.groupBy(messageDeliveries.channel, messageDeliveries.status);
+	}
+
+	/**
+	 * WhatsApp absence alerts that went out but nobody has read since `sentBefore`, with no SMS sent
+	 * for them yet.
+	 */
+	async findUnreadAlerts(sentBefore: Date, limit: number) {
+		return this.database.db
+			.select({ delivery: messageDeliveries })
+			.from(messageDeliveries)
+			.innerJoin(messages, eq(messages.id, messageDeliveries.sourceId))
+			.where(
+				and(
+					eq(messageDeliveries.sourceType, 'message'),
+					eq(messageDeliveries.channel, 'whatsapp'),
+					eq(messages.kind, 'absence_alert'),
+					inArray(messageDeliveries.status, ['sent', 'delivered']),
+					isNull(messageDeliveries.readAt),
+					lte(messageDeliveries.sentAt, sentBefore),
+					sql`not exists (select 1 from message_deliveries f where f.fallback_for_id = ${messageDeliveries.id})`,
+				),
+			)
+			.orderBy(messageDeliveries.sentAt)
+			.limit(limit);
+	}
+
+	/** Absence alerts sent in a period, with the child, guardian and how WhatsApp and SMS went. */
+	async listAlerts(tenantId: string, from: Date, to: Date, limit: number) {
+		return this.database.db
+			.select({
+				id: messages.id,
+				threadId: messageThreads.id,
+				createdAt: messages.createdAt,
+				readAt: messages.readAt,
+				studentId: students.id,
+				studentFirstName: students.firstName,
+				studentLastName: students.lastName,
+				sectionName: sql<string | null>`(
+					select s.name from enrollments e join sections s on s.id = e.section_id
+					where e.student_id = ${students.id} and e.status = 'active' and e.deleted_at is null
+					limit 1
+				)`,
+				guardianId: guardians.id,
+				guardianFirstName: guardians.firstName,
+				guardianLastName: guardians.lastName,
+				replied: sql<boolean>`exists (
+					select 1 from messages r where r.thread_id = ${messageThreads.id}
+					and r.direction = 'from_family' and r.created_at > ${messages.createdAt}
+				)`,
+				whatsapp: latestDelivery('whatsapp'),
+				sms: latestDelivery('sms'),
+			})
+			.from(messages)
+			.innerJoin(messageThreads, eq(messageThreads.id, messages.threadId))
+			.innerJoin(guardians, eq(guardians.id, messageThreads.guardianId))
+			.innerJoin(students, eq(students.id, messageThreads.studentId))
+			.where(
+				and(
+					eq(messages.tenantId, tenantId),
+					eq(messages.kind, 'absence_alert'),
+					gte(messages.createdAt, from),
+					lt(messages.createdAt, to),
+				),
+			)
+			.orderBy(desc(messages.createdAt))
+			.limit(limit);
 	}
 
 	async recent(tenantId: string, limit: number) {
