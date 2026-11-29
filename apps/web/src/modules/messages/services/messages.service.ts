@@ -1,5 +1,5 @@
 import { apiClient } from "@/lib/api/client";
-import type { Recipient, ThreadDetail, ThreadList } from "../types/messages.types";
+import type { AlertsLog, Recipient, ThreadDetail, ThreadList } from "../types/messages.types";
 
 const base = (tenantId: string) => `/tenants/${tenantId}/messages`;
 
@@ -26,6 +26,12 @@ export const messagesService = {
 		apiClient.post<ThreadDetail>(
 			`${base(tenantId)}/threads/${encodeURIComponent(threadId)}/messages`,
 			{ body },
+			{ accessToken },
+		),
+	/** Absence alerts on a school-local day (today when left out); leadership only. */
+	alerts: (accessToken: string, tenantId: string, date?: string) =>
+		apiClient.get<AlertsLog>(
+			`/tenants/${tenantId}/messaging/alerts${date ? `?date=${encodeURIComponent(date)}` : ""}`,
 			{ accessToken },
 		),
 	recipients: (accessToken: string, tenantId: string, search: string) =>

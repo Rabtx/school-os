@@ -134,10 +134,15 @@ function Conversation({
 													: "bg-dashboard-hover text-dashboard-text-primary",
 											)}
 										>
+											{message.kind === "absence_alert" ? (
+												<p className="mb-1 text-[12px] text-dashboard-text-secondary">
+													Absence alert · WhatsApp template
+												</p>
+											) : null}
 											{message.body}
 										</div>
 										<p className="mt-1 text-[12px] text-dashboard-text-dim">
-											{messageMeta(message, thread.guardian.hasAppAccount)}
+											{messageMeta(message, thread.guardian.hasAppAccount, viewer)}
 										</p>
 									</li>
 								);

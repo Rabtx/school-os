@@ -1,4 +1,10 @@
-import type { ThreadMessage, ThreadSummary, Viewer } from "../types/messages.types";
+import type {
+	AlertDelivery,
+	DeliveryStatus,
+	ThreadMessage,
+	ThreadSummary,
+	Viewer,
+} from "../types/messages.types";
 
 /** "9:02" today, "Wed" this week, otherwise "12 Oct". */
 export function listTime(iso: string, now: Date): string {
@@ -49,10 +55,11 @@ export function threadTitle(thread: ThreadSummary, viewer: Viewer): string {
 
 /**
  * Before the last line in the list: a guardian sees "You:" on their own; staff see "Replied:"
- * because any of them may have answered.
+ * because any of them may have answered, or "Absence alert:" when the rules sent it.
  */
 export function previewPrefix(thread: ThreadSummary, viewer: Viewer): string {
 	if (viewer === "family") return thread.lastMessageDirection === "from_family" ? "You: " : "";
+	if (thread.lastMessageKind === "absence_alert") return "Absence alert: ";
 	return thread.lastMessageDirection === "to_family" ? "Replied: " : "";
 }
 
@@ -77,7 +84,11 @@ const DELIVERY_LABEL: Record<NonNullable<ThreadMessage["delivery"]>["status"], s
  * The line under a message: who, channel and time, and for what the viewer sent, whether it was
  * read in the app and how WhatsApp or SMS delivery went.
  */
-export function messageMeta(message: ThreadMessage, hasAppAccount: boolean): string {
+export function messageMeta(
+	message: ThreadMessage,
+	hasAppAccount: boolean,
+	viewer: Viewer = "school",
+): string {
 	const time = new Date(message.createdAt).toLocaleTimeString(undefined, {
 		hour: "numeric",
 		minute: "2-digit",
@@ -88,7 +99,9 @@ export function messageMeta(message: ThreadMessage, hasAppAccount: boolean): str
 		message.senderName && !message.mine ? message.senderName : null,
 		`${channel} · ${time}`,
 	];
-	if (message.mine) {
+	// An absence alert has no sender, but staff want to know whether it reached the family.
+	const ours = message.mine || (viewer === "school" && message.kind === "absence_alert");
+	if (ours) {
 		if (message.status === "read") parts.push("Read");
 		else if (message.delivery) {
 			const via = message.delivery.channel === "sms" ? "SMS" : "WhatsApp";
@@ -98,4 +111,37 @@ export function messageMeta(message: ThreadMessage, hasAppAccount: boolean): str
 		else parts.push("Sent");
 	}
 	return parts.filter(Boolean).join(" · ");
+}
+
+const ALERT_STATUS: Record<DeliveryStatus, string> = {
+	queued: "Waiting",
+	sent: "Sent",
+	delivered: "Delivered",
+	read: "Read",
+	failed: "Not delivered",
+	skipped: "Not sent",
+};
+
+export type AlertTone = "neutral" | "accent" | "success" | "warning" | "danger";
+
+/** The WhatsApp or SMS column of the Alerts log: a short label and how worried to be. */
+export function alertDeliveryBadge(delivery: AlertDelivery | null): {
+	label: string;
+	tone: AlertTone;
+} | null {
+	if (!delivery) return null;
+	const tone: AlertTone =
+		delivery.status === "read"
+			? "success"
+			: delivery.status === "failed" || delivery.status === "skipped"
+				? "danger"
+				: delivery.status === "queued"
+					? "neutral"
+					: "accent";
+	return { label: ALERT_STATUS[delivery.status], tone };
+}
+
+/** "9:30 AM" for a time in the Alerts log. */
+export function clockTime(iso: string): string {
+	return new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 }

@@ -10,6 +10,7 @@ export type ThreadSummary = {
 	lastMessageAt: string;
 	lastMessagePreview: string;
 	lastMessageDirection: MessageDirection;
+	lastMessageKind: "message" | "absence_alert";
 };
 
 export type ThreadList = { viewer: Viewer; threads: ThreadSummary[] };
@@ -18,6 +19,8 @@ export type ThreadMessage = {
 	id: string;
 	direction: MessageDirection;
 	body: string;
+	/** Absence alerts are sent by the school's attendance rules, not by a person. */
+	kind: "message" | "absence_alert";
 	channel: "app" | "whatsapp" | "sms";
 	status: "sent" | "delivered" | "read" | "failed";
 	readAt: string | null;
@@ -42,3 +45,28 @@ export type Recipient = {
 	studentName: string;
 	sectionName: string | null;
 };
+
+export type DeliveryStatus = "queued" | "sent" | "delivered" | "read" | "failed" | "skipped";
+
+export type AlertDelivery = {
+	status: DeliveryStatus;
+	error: string | null;
+	sentAt: string | null;
+	deliveredAt: string | null;
+	readAt: string | null;
+};
+
+/** One absence alert in the Alerts log, with how WhatsApp and the SMS fallback went. */
+export type AlertLogEntry = {
+	id: string;
+	threadId: string;
+	sentAt: string;
+	readInApp: boolean;
+	replied: boolean;
+	student: { id: string; name: string; sectionName: string | null };
+	guardian: { id: string; name: string };
+	whatsapp: AlertDelivery | null;
+	sms: AlertDelivery | null;
+};
+
+export type AlertsLog = { date: string; alerts: AlertLogEntry[] };

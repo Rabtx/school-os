@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ThreadMessage, ThreadSummary } from "../types/messages.types";
 import {
+	alertDeliveryBadge,
 	groupByDay,
 	guardianLine,
 	messageMeta,
@@ -17,12 +18,14 @@ const thread: ThreadSummary = {
 	lastMessageAt: "2026-10-29T09:02:00Z",
 	lastMessagePreview: "He has fever",
 	lastMessageDirection: "from_family",
+	lastMessageKind: "message",
 };
 
 const message = (overrides: Partial<ThreadMessage>): ThreadMessage => ({
 	id: "m",
 	direction: "to_family",
 	body: "Hi",
+	kind: "message",
 	channel: "app",
 	status: "sent",
 	readAt: null,
@@ -40,6 +43,12 @@ describe("message format", () => {
 		expect(guardianLine(thread)).toBe("Father of Saad Javed · 7-B");
 		expect(previewPrefix(thread, "family")).toBe("You: ");
 		expect(previewPrefix(thread, "school")).toBe("");
+		expect(
+			previewPrefix(
+				{ ...thread, lastMessageDirection: "to_family", lastMessageKind: "absence_alert" },
+				"school",
+			),
+		).toBe("Absence alert: ");
 		expect(previewPrefix({ ...thread, lastMessageDirection: "to_family" }, "school")).toBe(
 			"Replied: ",
 		);
@@ -70,5 +79,30 @@ describe("message format", () => {
 		expect(
 			messageMeta(message({ mine: false, direction: "from_family", senderName: "Javed" }), true),
 		).toMatch(/^Javed · School OS/);
+	});
+
+	it("shows staff how an absence alert went, but not the family", () => {
+		const alert = message({
+			kind: "absence_alert",
+			mine: false,
+			senderName: null,
+			channel: "whatsapp",
+			delivery: { channel: "sms", status: "delivered" },
+		});
+		expect(messageMeta(alert, true, "school")).toContain("SMS delivered");
+		expect(messageMeta(alert, true, "family")).not.toContain("delivered");
+	});
+
+	it("labels alert deliveries for the log", () => {
+		const base = { error: null, sentAt: null, deliveredAt: null, readAt: null };
+		expect(alertDeliveryBadge(null)).toBeNull();
+		expect(alertDeliveryBadge({ ...base, status: "read" })).toEqual({
+			label: "Read",
+			tone: "success",
+		});
+		expect(alertDeliveryBadge({ ...base, status: "skipped" })).toEqual({
+			label: "Not sent",
+			tone: "danger",
+		});
 	});
 });
