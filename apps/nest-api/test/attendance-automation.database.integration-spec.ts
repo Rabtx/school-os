@@ -14,6 +14,7 @@ import {
 	campuses,
 	classes,
 	enrollments,
+	guardianConsents,
 	guardians,
 	memberships,
 	messageDeliveries,
@@ -207,6 +208,11 @@ describe('attendance rules on a schedule (database)', () => {
 				relationship: 'mother',
 				receivesNotifications: false,
 			},
+		]);
+		// Saad's father agreed to WhatsApp and SMS; nobody else has answered.
+		await database.db.insert(guardianConsents).values([
+			{ tenantId, guardianId: father!.id, channel: 'whatsapp', granted: true, source: 'guardian' },
+			{ tenantId, guardianId: father!.id, channel: 'sms', granted: true, source: 'guardian' },
 		]);
 		await database.db
 			.insert(tenantMessagingChannels)

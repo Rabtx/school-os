@@ -122,9 +122,20 @@ export class DeliveryService {
 				: !policy.whatsappEnabled
 					? 'WhatsApp is switched off in Communication settings'
 					: null;
+		const consented = policy.requireConsent
+			? await this.deliveries.findConsented(
+					recipients.map((recipient) => recipient.guardianId),
+					'whatsapp',
+				)
+			: null;
 		const rows: Planned[] = recipients.map((recipient) => {
 			const phone = toWhatsAppNumber(recipient.phone);
-			const skip = off ?? (phone ? null : 'No mobile number on file');
+			const skip =
+				off ??
+				(phone ? null : 'No mobile number on file') ??
+				(consented && !consented.has(recipient.guardianId)
+					? 'The family has not agreed to WhatsApp messages yet'
+					: null);
 			return {
 				tenantId,
 				sourceType,
@@ -225,6 +236,12 @@ export class DeliveryService {
 		if (delivery.channel !== 'whatsapp') return;
 		const policy = await this.deliveries.findPolicy(delivery.tenantId);
 		if (!policy.smsFallbackEnabled) return;
+		if (
+			policy.requireConsent &&
+			!(await this.deliveries.findConsented([delivery.guardianId], 'sms')).has(delivery.guardianId)
+		) {
+			return;
+		}
 		await this.deliveries.insert([
 			{
 				tenantId: delivery.tenantId,

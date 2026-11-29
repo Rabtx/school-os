@@ -183,6 +183,37 @@ describe('DeliveryService', () => {
 		expect(repository.insert).not.toHaveBeenCalled();
 	});
 
+	it('skips families who have not agreed to WhatsApp when the school asks first', async () => {
+		repository.findPolicy.mockResolvedValue({
+			whatsappEnabled: true,
+			smsFallbackEnabled: true,
+			requireConsent: true,
+		});
+		repository.findConsented = vi.fn(async () => new Set(['g1']));
+		const rows = (await service.planForNotice('n1', new Date())) as unknown as Record<
+			string,
+			unknown
+		>[];
+		expect(repository.findConsented).toHaveBeenCalledWith(['g1', 'g2'], 'whatsapp');
+		expect(rows[0]).toMatchObject({ guardianId: 'g1', status: 'queued' });
+		// g2 has no number either; the first reason wins.
+		expect(rows[1]).toMatchObject({ guardianId: 'g2', status: 'skipped' });
+	});
+
+	it('does not fall back to SMS for a family who has not agreed to SMS', async () => {
+		repository.findPolicy.mockResolvedValue({
+			whatsappEnabled: true,
+			smsFallbackEnabled: true,
+			requireConsent: true,
+		});
+		repository.findConsented = vi.fn(async () => new Set<string>());
+		repository.findUnreadAlerts.mockResolvedValue([
+			{ delivery: delivery({ sourceType: 'message', template: 'absence_alert' }) },
+		]);
+		await service.fallBackUnreadAlerts(new Date('2026-10-30T05:00:00Z'));
+		expect(repository.insert).not.toHaveBeenCalled();
+	});
+
 	it('does not send a family’s own message back to them', async () => {
 		repository.findMessageForDelivery.mockResolvedValue({ direction: 'from_family' });
 		expect(await service.planForMessage('m1')).toEqual([]);
