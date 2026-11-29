@@ -1,6 +1,7 @@
 import { RequireAuth } from "@/modules/auth/components";
 import { DashboardI18nShell } from "@/modules/dashboard";
 import { PendingInvitesBanner } from "@/modules/members";
+import { NoticeBanners } from "@/modules/notices";
 import { RoleCampusScope, TenantOnboardingGate } from "@/modules/tenants";
 import { OfflineBanner } from "@/components/states";
 import { AdminScrollLock } from "./_components/admin-scroll-lock";
@@ -21,6 +22,7 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
 							<AdminTopbar />
 							<OfflineBanner />
 							<PendingInvitesBanner />
+							<NoticeBanners />
 							<main className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain">
 								{children}
 							</main>

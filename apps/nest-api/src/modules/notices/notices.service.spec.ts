@@ -133,7 +133,7 @@ describe('NoticesService', () => {
 		signedInAs(principal);
 		await service.sendNow('u', 't', 'notice-1');
 		expect(repository.send).toHaveBeenCalledWith(
-			expect.objectContaining({ from: ['draft'], sentByMembershipId: 'principal-m' }),
+			expect.objectContaining({ from: ['draft', 'scheduled'], sentByMembershipId: 'principal-m' }),
 		);
 	});
 

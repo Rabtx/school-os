@@ -6,9 +6,9 @@ import { useCreateApproval } from "@/modules/approvals";
 import { useAuth } from "@/modules/auth/context/auth-context";
 import { noticesQueryKeys } from "../queries/notices-query-keys";
 import { noticesService } from "../services/notices.service";
-import type { NoticeAudience, NoticeDraft } from "../types/notices.types";
+import type { NoticeAudience, NoticeDraft, NoticesTab } from "../types/notices.types";
 
-export function useNoticesQuery(tenantId: string | null, tab: "sent" | "drafts", enabled = true) {
+export function useNoticesQuery(tenantId: string | null, tab: NoticesTab, enabled = true) {
 	const { token } = useAuth();
 	return useQuery({
 		queryKey: noticesQueryKeys.list(tenantId ?? "", tab),
@@ -86,9 +86,44 @@ export function useNoticeMutations(tenantId: string | null) {
 		mutationFn: (noticeId: string) => noticesService.send(requireToken(token), id, noticeId),
 		onSuccess: refresh,
 	});
+	const schedule = useMutation({
+		mutationFn: ({ noticeId, sendAt }: { noticeId: string; sendAt: string }) =>
+			noticesService.schedule(requireToken(token), id, noticeId, sendAt),
+		onSuccess: refresh,
+	});
+	const unschedule = useMutation({
+		mutationFn: (noticeId: string) => noticesService.unschedule(requireToken(token), id, noticeId),
+		onSuccess: refresh,
+	});
+	const endBanner = useMutation({
+		mutationFn: (noticeId: string) => noticesService.endBanner(requireToken(token), id, noticeId),
+		onSuccess: refresh,
+	});
+	const saveTemplate = useMutation({
+		mutationFn: (input: { name: string; title: string; body: string }) =>
+			noticesService.createTemplate(requireToken(token), id, input),
+		onSuccess: refresh,
+	});
+	const deleteTemplate = useMutation({
+		mutationFn: (templateId: string) =>
+			noticesService.deleteTemplate(requireToken(token), id, templateId),
+		onSuccess: refresh,
+	});
 	// A teacher's notice goes to the approvals queue as a `notice` request.
 	const submit = useCreateApproval<{ noticeId: string }>(tenantId, "notice");
-	return { create, update, remove, send, submit, refresh };
+	return {
+		create,
+		update,
+		remove,
+		send,
+		submit,
+		schedule,
+		unschedule,
+		endBanner,
+		saveTemplate,
+		deleteTemplate,
+		refresh,
+	};
 }
 
 export function useMarkNoticeRead(tenantId: string | null) {
@@ -99,5 +134,36 @@ export function useMarkNoticeRead(tenantId: string | null) {
 			noticesService.read(requireToken(token), tenantId ?? "", noticeId),
 		onSuccess: () =>
 			void queryClient.invalidateQueries({ queryKey: noticesQueryKeys.inbox(tenantId ?? "") }),
+	});
+}
+
+export function useNoticeTemplatesQuery(tenantId: string | null, enabled = true) {
+	const { token } = useAuth();
+	return useQuery({
+		queryKey: noticesQueryKeys.templates(tenantId ?? ""),
+		queryFn: () => noticesService.templates(requireToken(token), tenantId ?? ""),
+		enabled: Boolean(token && tenantId && enabled),
+	});
+}
+
+/** Banners for the signed-in member; checked every minute so a new one shows without a reload. */
+export function useNoticeBannersQuery(tenantId: string | null) {
+	const { token } = useAuth();
+	return useQuery({
+		queryKey: noticesQueryKeys.banners(tenantId ?? ""),
+		queryFn: () => noticesService.banners(requireToken(token), tenantId ?? ""),
+		enabled: Boolean(token && tenantId),
+		refetchInterval: 60_000,
+	});
+}
+
+export function useDismissBanner(tenantId: string | null) {
+	const { token } = useAuth();
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: (noticeId: string) =>
+			noticesService.dismissBanner(requireToken(token), tenantId ?? "", noticeId),
+		onSuccess: () =>
+			void queryClient.invalidateQueries({ queryKey: noticesQueryKeys.banners(tenantId ?? "") }),
 	});
 }

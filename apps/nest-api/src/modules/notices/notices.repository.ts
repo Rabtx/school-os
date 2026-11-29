@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { and, desc, eq, exists, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, exists, gt, inArray, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
 
 import { DatabaseService } from '@/database/database.service';
 import {
@@ -13,6 +13,7 @@ import {
 	type NoticeStatus,
 	noticeRecipients,
 	notices,
+	noticeTemplates,
 	outboxEvents,
 	sections,
 	studentGuardians,
@@ -350,6 +351,103 @@ export class NoticesRepository {
 			)
 			.orderBy(desc(notices.sentAt))
 			.limit(limit);
+	}
+
+	/** Banners still showing for this member: sent, not ended or past their time, not dismissed. */
+	async banners(tenantId: string, membershipId: string, now: Date) {
+		return this.database.db
+			.selectDistinct({
+				id: notices.id,
+				title: notices.title,
+				body: notices.body,
+				importance: notices.importance,
+				bannerUntil: notices.bannerUntil,
+				sentAt: notices.sentAt,
+			})
+			.from(noticeRecipients)
+			.innerJoin(notices, eq(notices.id, noticeRecipients.noticeId))
+			.where(
+				and(
+					eq(noticeRecipients.tenantId, tenantId),
+					eq(notices.status, 'sent'),
+					eq(notices.showAsBanner, true),
+					or(isNull(notices.bannerUntil), gt(notices.bannerUntil, now)),
+					isNull(noticeRecipients.bannerDismissedAt),
+					this.reachesMember(membershipId),
+				),
+			)
+			.orderBy(desc(notices.sentAt))
+			.limit(5);
+	}
+
+	async dismissBanner(tenantId: string, noticeId: string, membershipId: string, now: Date) {
+		await this.database.db
+			.update(noticeRecipients)
+			.set({ bannerDismissedAt: now })
+			.where(
+				and(
+					eq(noticeRecipients.tenantId, tenantId),
+					eq(noticeRecipients.noticeId, noticeId),
+					this.reachesMember(membershipId),
+				),
+			);
+	}
+
+	/** "End now": the banner comes down for everyone; the notice stays sent. */
+	async endBanner(tenantId: string, noticeId: string, now: Date) {
+		const [row] = await this.database.db
+			.update(notices)
+			.set({ bannerUntil: now, updatedAt: now })
+			.where(
+				and(
+					eq(notices.tenantId, tenantId),
+					eq(notices.id, noticeId),
+					eq(notices.status, 'sent'),
+					eq(notices.showAsBanner, true),
+				),
+			)
+			.returning({ id: notices.id });
+		return Boolean(row);
+	}
+
+	/** Scheduled notices whose time has come, across schools, oldest first. */
+	async dueScheduled(now: Date, limit: number) {
+		return this.database.db
+			.select()
+			.from(notices)
+			.where(and(eq(notices.status, 'scheduled'), lte(notices.scheduledFor, now)))
+			.orderBy(notices.scheduledFor)
+			.limit(limit);
+	}
+
+	async listTemplates(tenantId: string) {
+		return this.database.db
+			.select()
+			.from(noticeTemplates)
+			.where(eq(noticeTemplates.tenantId, tenantId))
+			.orderBy(desc(noticeTemplates.createdAt))
+			.limit(100);
+	}
+
+	async createTemplate(values: typeof noticeTemplates.$inferInsert) {
+		const [row] = await this.database.db.insert(noticeTemplates).values(values).returning();
+		if (!row) throw new Error('Notice template insert returned no row');
+		return row;
+	}
+
+	async findTemplate(tenantId: string, id: string) {
+		const [row] = await this.database.db
+			.select()
+			.from(noticeTemplates)
+			.where(and(eq(noticeTemplates.tenantId, tenantId), eq(noticeTemplates.id, id)))
+			.limit(1);
+		return row ?? null;
+	}
+
+	async deleteTemplate(tenantId: string, id: string) {
+		await this.database.db
+			.delete(noticeTemplates)
+			.where(and(eq(noticeTemplates.tenantId, tenantId), eq(noticeTemplates.id, id)));
 	}
 
 	async markRead(tenantId: string, noticeId: string, membershipId: string) {

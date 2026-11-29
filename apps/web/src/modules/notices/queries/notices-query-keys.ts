@@ -10,4 +10,6 @@ export const noticesQueryKeys = {
 	preview: (tenantId: string, audience: NoticeAudience) =>
 		[...noticesQueryKeys.root, tenantId, "preview", audience] as const,
 	inbox: (tenantId: string) => [...noticesQueryKeys.root, tenantId, "inbox"] as const,
+	banners: (tenantId: string) => [...noticesQueryKeys.root, tenantId, "banners"] as const,
+	templates: (tenantId: string) => [...noticesQueryKeys.root, tenantId, "templates"] as const,
 };

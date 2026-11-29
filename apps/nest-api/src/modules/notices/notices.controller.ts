@@ -24,7 +24,11 @@ import {
 	type ListNoticesQuery,
 	listNoticesQuerySchema,
 	type NoticeDraftInput,
+	type NoticeTemplateInput,
 	noticeDraftSchema,
+	noticeTemplateSchema,
+	type ScheduleNoticeInput,
+	scheduleNoticeSchema,
 	type UpdateNoticeInput,
 	updateNoticeSchema,
 } from './notices.dto';
@@ -63,6 +67,38 @@ export class NoticesController {
 		@Param('tenantId', uuid) tenantId: string,
 	) {
 		return this.notices.audienceOptions(user.sub, tenantId);
+	}
+
+	@Get('banners')
+	@ApiOperation({ summary: 'Banners showing for the signed-in member right now' })
+	banners(@CurrentUser() user: AccessTokenPayload, @Param('tenantId', uuid) tenantId: string) {
+		return this.notices.banners(user.sub, tenantId);
+	}
+
+	@Get('templates')
+	@ApiOperation({ summary: 'Saved notice templates' })
+	templates(@CurrentUser() user: AccessTokenPayload, @Param('tenantId', uuid) tenantId: string) {
+		return this.notices.listTemplates(user.sub, tenantId);
+	}
+
+	@Post('templates')
+	@ApiOperation({ summary: 'Save a notice as a template' })
+	createTemplate(
+		@CurrentUser() user: AccessTokenPayload,
+		@Param('tenantId', uuid) tenantId: string,
+		@Body(new ZodValidationPipe(noticeTemplateSchema)) body: NoticeTemplateInput,
+	) {
+		return this.notices.createTemplate(user.sub, tenantId, body);
+	}
+
+	@Delete('templates/:templateId')
+	@ApiOperation({ summary: 'Remove a saved template' })
+	deleteTemplate(
+		@CurrentUser() user: AccessTokenPayload,
+		@Param('tenantId', uuid) tenantId: string,
+		@Param('templateId', uuid) templateId: string,
+	) {
+		return this.notices.deleteTemplate(user.sub, tenantId, templateId);
 	}
 
 	@Post('audience-preview')
@@ -137,5 +173,50 @@ export class NoticesController {
 		@Param('noticeId', uuid) noticeId: string,
 	) {
 		return this.notices.markRead(user.sub, tenantId, noticeId);
+	}
+
+	@Post(':noticeId/schedule')
+	@HttpCode(200)
+	@ApiOperation({ summary: 'Schedule a draft to send itself later; leadership only' })
+	schedule(
+		@CurrentUser() user: AccessTokenPayload,
+		@Param('tenantId', uuid) tenantId: string,
+		@Param('noticeId', uuid) noticeId: string,
+		@Body(new ZodValidationPipe(scheduleNoticeSchema)) body: ScheduleNoticeInput,
+	) {
+		return this.notices.schedule(user.sub, tenantId, noticeId, body.sendAt);
+	}
+
+	@Post(':noticeId/unschedule')
+	@HttpCode(200)
+	@ApiOperation({ summary: 'Take a scheduled notice back to a draft' })
+	unschedule(
+		@CurrentUser() user: AccessTokenPayload,
+		@Param('tenantId', uuid) tenantId: string,
+		@Param('noticeId', uuid) noticeId: string,
+	) {
+		return this.notices.unschedule(user.sub, tenantId, noticeId);
+	}
+
+	@Post(':noticeId/banner/end')
+	@HttpCode(200)
+	@ApiOperation({ summary: 'Take a live banner down for everyone' })
+	endBanner(
+		@CurrentUser() user: AccessTokenPayload,
+		@Param('tenantId', uuid) tenantId: string,
+		@Param('noticeId', uuid) noticeId: string,
+	) {
+		return this.notices.endBanner(user.sub, tenantId, noticeId);
+	}
+
+	@Post(':noticeId/banner/dismiss')
+	@HttpCode(200)
+	@ApiOperation({ summary: 'Hide a banner for the signed-in member' })
+	dismissBanner(
+		@CurrentUser() user: AccessTokenPayload,
+		@Param('tenantId', uuid) tenantId: string,
+		@Param('noticeId', uuid) noticeId: string,
+	) {
+		return this.notices.dismissBanner(user.sub, tenantId, noticeId);
 	}
 }

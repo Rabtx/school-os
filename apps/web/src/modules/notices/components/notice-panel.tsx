@@ -9,10 +9,21 @@ import {
 	DrawerTitle,
 } from "@school-os/ui/components/drawer";
 import { Spinner } from "@school-os/ui/components/spinner";
-import type { ReactNode } from "react";
+import { Input } from "@school-os/ui/components/input";
+import { type ReactNode, useState } from "react";
+import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
 import { useNoticeQuery } from "../hooks/use-notices";
-import { reachLine, readRate, STATUS_LABEL, whenLabel } from "../lib/notice-format";
+import {
+	bannerLabel,
+	fromLocalInput,
+	reachLine,
+	readRate,
+	STATUS_LABEL,
+	scheduleLabel,
+	toLocalInput,
+	whenLabel,
+} from "../lib/notice-format";
 import type { NoticeDetail } from "../types/notices.types";
 
 /** A notice's side panel (Figma `185:56501`, right): status, actions, message, reach and audience. */
@@ -25,6 +36,9 @@ export function NoticePanel({
 	onSubmit,
 	onEdit,
 	onDelete,
+	onSchedule,
+	onUnschedule,
+	onEndBanner,
 }: {
 	tenantId: string;
 	noticeId: string | null;
@@ -34,9 +48,19 @@ export function NoticePanel({
 	onSubmit: (notice: NoticeDetail) => void;
 	onEdit: (notice: NoticeDetail) => void;
 	onDelete: (notice: NoticeDetail) => void;
+	onSchedule: (notice: NoticeDetail, sendAt: string) => void;
+	onUnschedule: (notice: NoticeDetail) => void;
+	onEndBanner: (notice: NoticeDetail) => void;
 }) {
 	const query = useNoticeQuery(tenantId, noticeId);
 	const notice = query.data ?? null;
+	const now = useNow();
+	const [sendAt, setSendAt] = useState(() => toLocalInput(new Date(Date.now() + 60 * 60 * 1000)));
+	const banner = notice ? bannerLabel(notice, now) : null;
+	const bannerLive =
+		notice?.status === "sent" &&
+		notice.showAsBanner &&
+		(!notice.bannerUntil || new Date(notice.bannerUntil).getTime() > now.getTime());
 	return (
 		<Drawer open={Boolean(noticeId)} onOpenChange={(open) => !open && onClose()} direction="right">
 			<DrawerContent className="h-full max-h-none gap-0 border-dashboard-border bg-dashboard-sidebar-bg text-[13px] tracking-[-0.15px] data-[vaul-drawer-direction=right]:w-full data-[vaul-drawer-direction=right]:sm:max-w-[440px]">
@@ -109,12 +133,84 @@ export function NoticePanel({
 									>
 										Delete draft
 									</button>
+									{notice.canSendDirectly ? (
+										<div className="flex w-full flex-wrap items-center gap-2 pt-1">
+											<label
+												htmlFor="notice-send-at"
+												className="text-[12px] text-dashboard-text-dim"
+											>
+												Or send it at
+											</label>
+											<Input
+												id="notice-send-at"
+												type="datetime-local"
+												value={sendAt}
+												onChange={(event) => setSendAt(event.target.value)}
+												className="h-8 w-auto"
+											/>
+											<button
+												type="button"
+												disabled={busy || !fromLocalInput(sendAt)}
+												onClick={() => {
+													const at = fromLocalInput(sendAt);
+													if (at) onSchedule(notice, at);
+												}}
+												className="inline-flex h-8 items-center rounded-[6px] border border-dashboard-border-strong px-3 font-medium text-[13px] text-dashboard-text-primary hover:bg-dashboard-hover disabled:opacity-50"
+											>
+												Schedule
+											</button>
+										</div>
+									) : null}
+								</div>
+							) : notice.status === "scheduled" ? (
+								<div className="space-y-2">
+									<p className="text-dashboard-text-secondary">
+										{notice.scheduledFor ? scheduleLabel(notice.scheduledFor) : "Scheduled"}, as
+										you.
+									</p>
+									<div className="flex flex-wrap gap-2">
+										<button
+											type="button"
+											disabled={busy}
+											onClick={() => onSend(notice)}
+											className="inline-flex h-8 items-center rounded-[6px] bg-[var(--rx-accent)] px-3 font-medium text-[13px] text-white hover:opacity-90 disabled:opacity-50"
+										>
+											Send now
+										</button>
+										<button
+											type="button"
+											disabled={busy}
+											onClick={() => onUnschedule(notice)}
+											className="inline-flex h-8 items-center rounded-[6px] border border-dashboard-border-strong px-3 font-medium text-[13px] text-dashboard-text-primary hover:bg-dashboard-hover disabled:opacity-50"
+										>
+											Back to draft
+										</button>
+									</div>
 								</div>
 							) : notice.status === "pending_approval" ? (
 								<p className="rounded-[8px] bg-dashboard-hover/60 px-3 py-2 text-dashboard-text-secondary">
 									Waiting in the principal&apos;s approvals. If they say no, it comes back here as a
 									draft with their reason.
 								</p>
+							) : null}
+
+							{banner ? (
+								<div className="flex flex-wrap items-center gap-2 rounded-[10px] border border-dashboard-border px-3 py-2.5">
+									<p className="min-w-0 flex-1 text-dashboard-text-secondary">
+										{notice.importance === "urgent" ? "Urgent · " : ""}
+										{banner}
+									</p>
+									{bannerLive && notice.canSendDirectly ? (
+										<button
+											type="button"
+											disabled={busy}
+											onClick={() => onEndBanner(notice)}
+											className="inline-flex h-8 items-center rounded-[6px] border border-dashboard-border-strong px-3 font-medium text-[13px] text-dashboard-text-primary hover:bg-dashboard-hover disabled:opacity-50"
+										>
+											End now
+										</button>
+									) : null}
+								</div>
 							) : null}
 
 							<Section title="Message">
