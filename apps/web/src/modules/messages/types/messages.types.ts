@@ -1,7 +1,7 @@
 export type MessageDirection = "to_family" | "from_family";
 export type Viewer = "school" | "family";
 /** Absence alerts and privacy notices are sent by the school's systems, not by a person. */
-export type MessageKind = "message" | "absence_alert" | "privacy_notice";
+export type MessageKind = "message" | "absence_alert" | "privacy_notice" | "request_update";
 
 export type ThreadSummary = {
 	id: string;
