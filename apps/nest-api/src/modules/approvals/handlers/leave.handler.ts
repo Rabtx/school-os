@@ -4,7 +4,7 @@ import * as z from 'zod';
 import { markStatusSchema } from '@/modules/attendance/attendance.dto';
 import { AttendanceService } from '@/modules/attendance/attendance.service';
 import { MembershipsService } from '@/modules/memberships/memberships.service';
-import type { ApprovalFact, ApprovalHandler } from '../approval-handler';
+import type { ApprovalFact, ApprovalHandler, DecisionOutcome } from '../approval-handler';
 import { LeaveContextRepository } from './leave-context.repository';
 import { rangeLabel, schoolDaysBetween, shiftDate } from './school-days';
 
@@ -221,6 +221,18 @@ export class LeaveHandler implements ApprovalHandler<Input, LeavePayload> {
 			summary: `Nobody decided before ${rangeLabel(payload.fromDate, payload.toDate)} passed, so the days stay as the teacher marked them.`,
 			facts: [{ label: 'Attendance', value: 'Kept as marked, not excused' }],
 		};
+	}
+
+	familyUpdate(payload: LeavePayload, outcome: DecisionOutcome) {
+		const child = payload.studentName.split(' ')[0] ?? payload.studentName;
+		const range = rangeLabel(payload.fromDate, payload.toDate);
+		const text =
+			outcome.status === 'approved'
+				? `Your leave request for ${child} (${range}) was approved. The days are marked excused.`
+				: outcome.status === 'declined'
+					? `Your leave request for ${child} (${range}) was not approved. Reason: ${outcome.reason}`
+					: `Nobody decided your leave request for ${child} (${range}) in time, so the days stay as the teacher marked them. Reply here if you still need it.`;
+		return { studentId: payload.studentId, text };
 	}
 
 	declined(payload: LeavePayload, reason: string) {

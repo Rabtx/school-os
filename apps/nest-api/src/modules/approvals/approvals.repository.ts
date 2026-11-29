@@ -7,7 +7,32 @@ import {
 	type ApprovalStatus,
 	approvalRequests,
 	auditLogs,
+	outboxEvents,
 } from '@/database/schema';
+
+export type DecidedStatus = 'approved' | 'declined' | 'expired';
+
+/**
+ * `approvals.decided.v1`, held until `notBefore` (the end of the undo window for an approval).
+ * `decidedAt` pins the decision, so an undone and re-approved request is only announced once.
+ */
+function decidedEvent(
+	tenantId: string,
+	id: string,
+	status: DecidedStatus,
+	decidedAt: Date,
+	notBefore: Date,
+) {
+	return {
+		tenantId,
+		eventType: 'approvals.decided.v1',
+		aggregateType: 'approval_request',
+		aggregateId: id,
+		payload: { tenantId, approvalId: id, status, decidedAt: decidedAt.toISOString() },
+		status: 'pending' as const,
+		nextAttemptAt: notBefore,
+	};
+}
 
 /**
  * A member's display name, or their username when they have not set one. Written with explicit
@@ -180,6 +205,19 @@ export class ApprovalsRepository {
 	}
 
 	/** Expiry is applied lazily: whoever reads the queue first after the deadline moves them. */
+	/** Tells the requester's side once the decision is final (see `ApprovalDecidedOutboxHandler`). */
+	async queueDecided(
+		tenantId: string,
+		id: string,
+		status: DecidedStatus,
+		decidedAt: Date,
+		notBefore: Date,
+	) {
+		await this.database.db
+			.insert(outboxEvents)
+			.values(decidedEvent(tenantId, id, status, decidedAt, notBefore));
+	}
+
 	async expireDue(tenantId: string, now: Date) {
 		return this.database.db.transaction(async (transaction) => {
 			const rows = await transaction
@@ -194,6 +232,9 @@ export class ApprovalsRepository {
 				)
 				.returning({ id: approvalRequests.id, type: approvalRequests.type });
 			if (rows.length > 0) {
+				await transaction
+					.insert(outboxEvents)
+					.values(rows.map((row) => decidedEvent(tenantId, row.id, 'expired', now, now)));
 				await transaction.insert(auditLogs).values(
 					rows.map((row) => ({
 						tenantId,

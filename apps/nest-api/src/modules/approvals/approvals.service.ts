@@ -176,6 +176,14 @@ export class ApprovalsService {
 				metadata: { headline: effect.headline },
 			},
 		});
+		// One second past the undo window, so an undo always lands first.
+		await this.approvals.queueDecided(
+			tenantId,
+			id,
+			'approved',
+			decidedAt,
+			new Date(decidedAt.getTime() + UNDO_WINDOW_MS + 1000),
+		);
 		return this.toView(await this.requireRow(tenantId, id));
 	}
 
@@ -183,6 +191,7 @@ export class ApprovalsService {
 		const approver = await this.requireDecider(userId, tenantId);
 		const row = await this.requirePending(tenantId, id);
 		await this.requireApproverRole(approver, row);
+		const decidedAt = new Date();
 		const declined = await this.approvals.transition({
 			tenantId,
 			id,
@@ -190,13 +199,14 @@ export class ApprovalsService {
 			set: {
 				status: 'declined',
 				decidedByMembershipId: approver.id,
-				decidedAt: new Date(),
+				decidedAt,
 				decisionReason: reason,
 			},
 			audit: { action: 'approvals.declined', actorMembershipId: approver.id, metadata: { reason } },
 		});
 		if (!declined) throw alreadyDecided();
 		await this.registry.get(row.type).release?.({ tenantId }, row.payload);
+		await this.approvals.queueDecided(tenantId, id, 'declined', decidedAt, decidedAt);
 		return this.toView(await this.requireRow(tenantId, id));
 	}
 

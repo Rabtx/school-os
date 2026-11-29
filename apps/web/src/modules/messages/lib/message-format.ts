@@ -62,6 +62,7 @@ export function previewPrefix(thread: ThreadSummary, viewer: Viewer): string {
 	if (viewer === "family") return thread.lastMessageDirection === "from_family" ? "You: " : "";
 	if (thread.lastMessageKind === "absence_alert") return "Absence alert: ";
 	if (thread.lastMessageKind === "privacy_notice") return "Privacy notice: ";
+	if (thread.lastMessageKind === "request_update") return "Request update: ";
 	return thread.lastMessageDirection === "to_family" ? "Replied: " : "";
 }
 
@@ -152,5 +153,6 @@ export function clockTime(iso: string): string {
 export function systemLabel(kind: MessageKind): string | null {
 	if (kind === "absence_alert") return "Absence alert · WhatsApp template";
 	if (kind === "privacy_notice") return "Privacy notice";
+	if (kind === "request_update") return "Request update";
 	return null;
 }

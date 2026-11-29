@@ -1,6 +1,7 @@
 "use client";
 
 import {
+	CheckmarkCircle02Icon,
 	Mail01Icon,
 	Notification03Icon,
 	Settings02Icon,
@@ -11,7 +12,9 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Popover, PopoverContent, PopoverTrigger } from "@school-os/ui/components/popover";
 import Link from "next/link";
 import { useState } from "react";
+import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
+import { requestOutcomeLine, useMyApprovalsQuery } from "@/modules/approvals";
 import { useMembersQuery, usePendingInvitesQuery } from "@/modules/members";
 import {
 	membershipRoleLabels,
@@ -22,10 +25,21 @@ import {
 
 type Item = { id: string; icon: IconSvgElement; title: string; detail: string; href: string };
 
+/** Decisions stay in the panel this long. */
+const DECIDED_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
+const STATUS_WORD = { approved: "approved", declined: "not approved", expired: "expired" } as const;
+/** Where the person who asked follows up on each kind of request. */
+const REQUEST_HOME: Record<string, string> = {
+	leave: "/admin/my-children",
+	attendance_change: "/admin/attendance",
+	marks_change: "/admin/assessments",
+	notice: "/admin/notices",
+};
+
 /**
  * Figma "Notifications" (`209:101673`) from the bell. It lists what already needs this person:
- * invites waiting for them, and invites they sent that nobody has accepted yet. Leave, gate and
- * AI alerts join when those features land.
+ * invites waiting for them, invites they sent that nobody has accepted yet, and their own requests
+ * (leave, mark changes, notices) once a leader has decided them.
  */
 export function NotificationsPanel() {
 	const [open, setOpen] = useState(false);
@@ -34,6 +48,8 @@ export function NotificationsPanel() {
 	const myInvites = usePendingInvitesQuery();
 	const canReadMembers = can(PermissionCodes.TENANT_MEMBERSHIP_READ);
 	const members = useMembersQuery(activeTenant?.id ?? null, canReadMembers);
+	const myRequests = useMyApprovalsQuery(activeTenant?.id ?? null);
+	const now = useNow().getTime();
 
 	const items: Item[] = (myInvites.data?.invites ?? []).map((invite) => ({
 		id: `invite-${invite.inviteId}`,
@@ -42,6 +58,25 @@ export function NotificationsPanel() {
 		detail: `Invited as ${membershipRoleLabels[invite.role]}`,
 		href: "/accept-invite",
 	}));
+	// Your own requests once decided for good: an approval counts after its undo window.
+	for (const request of myRequests.data ?? []) {
+		if (
+			request.status !== "approved" &&
+			request.status !== "declined" &&
+			request.status !== "expired"
+		)
+			continue;
+		const decidedAt = request.decision ? Date.parse(request.decision.at) : Number.NaN;
+		if (!(now - decidedAt < DECIDED_WINDOW_MS)) continue;
+		if (request.undoUntil && Date.parse(request.undoUntil) > now) continue;
+		items.push({
+			id: `request-${request.id}`,
+			icon: CheckmarkCircle02Icon,
+			title: `${request.card.title}: ${STATUS_WORD[request.status]}`,
+			detail: requestOutcomeLine(request) ?? request.label,
+			href: REQUEST_HOME[request.type] ?? "/admin",
+		});
+	}
 	const sentPending = members.data?.pendingInvites.length ?? 0;
 	if (sentPending > 0) {
 		items.push({
