@@ -71,6 +71,7 @@ export type AppConfig = {
 	deliveryPollIntervalMs: number;
 	attendanceRulesWorkerEnabled: boolean;
 	attendanceRulesIntervalMs: number;
+	noticeSchedulerEnabled: boolean;
 };
 
 export function createAppConfig(env: Env = parseEnv()): AppConfig {
@@ -181,5 +182,9 @@ export function createAppConfig(env: Env = parseEnv()): AppConfig {
 				? env.ATTENDANCE_RULES_WORKER_ENABLED === 'true'
 				: env.NODE_ENV !== 'test',
 		attendanceRulesIntervalMs: env.ATTENDANCE_RULES_INTERVAL_MS,
+		noticeSchedulerEnabled:
+			env.NOTICE_SCHEDULER_ENABLED !== undefined
+				? env.NOTICE_SCHEDULER_ENABLED === 'true'
+				: env.NODE_ENV !== 'test',
 	};
 }

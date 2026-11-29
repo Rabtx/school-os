@@ -167,4 +167,7 @@ export class AppConfigService {
 	get attendanceRulesIntervalMs(): number {
 		return this.config.attendanceRulesIntervalMs;
 	}
+	get noticeSchedulerEnabled(): boolean {
+		return this.config.noticeSchedulerEnabled;
+	}
 }
