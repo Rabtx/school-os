@@ -33,7 +33,7 @@ export class AvatarStorageService implements OnModuleInit {
 			throw new PayloadTooLargeException('Avatar must be 2 MB or smaller');
 		}
 		// The client-supplied mimetype above is not enough: verify the bytes too.
-		assertImageMagic(file, AVATAR_ALLOWED_MIME);
+		assertImageMagic(file, AVATAR_ALLOWED_MIME, AVATAR_UPLOAD_DIR);
 		return file;
 	}
 

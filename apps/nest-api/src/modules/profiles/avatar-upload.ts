@@ -35,17 +35,11 @@ export function createAvatarMulterOptions() {
 	};
 }
 
-/**
- * Builds the public origin stored in the avatar/photo URL. The previous
- * implementation trusted the `X-Forwarded-Host`/`X-Forwarded-Proto` headers on
- * every upload, so any caller could poison the stored URL (tracking pixel,
- * userinfo phishing like `trusted@evil`) even when `TRUST_PROXY` was off.
- * Express already honors forwarded headers only when `trust proxy` is set
- * (see `setupApp`), so use its `protocol`/`host` and validate them instead.
- */
-export function resolveRequestOrigin(req: Request): string {
-	const protocol = req.protocol?.toLowerCase();
-	const host = req.get('host')?.trim();
+export function resolveRequestOrigin(req: Request, trustProxy = false): string {
+	const forwardedProto = trustProxy ? headerFirst(req.headers['x-forwarded-proto']) : undefined;
+	const forwardedHost = trustProxy ? headerFirst(req.headers['x-forwarded-host']) : undefined;
+	const protocol = (forwardedProto ?? req.protocol)?.toLowerCase();
+	const host = (forwardedHost ?? req.get('host'))?.trim();
 	if ((protocol !== 'http' && protocol !== 'https') || !host || !isValidHost(host)) {
 		throw new BadRequestException('Unable to resolve public host for avatar URL');
 	}
@@ -58,6 +52,12 @@ function isValidHost(host: string): boolean {
 		return true;
 	}
 	return /^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?(:\d{1,5})?$/.test(host);
+}
+
+function headerFirst(value: string | string[] | undefined): string | undefined {
+	if (!value) return undefined;
+	const raw = Array.isArray(value) ? value[0] : value;
+	return raw.split(',')[0]?.trim() || undefined;
 }
 
 function extensionForMime(mime: string): string | null {

@@ -1,5 +1,5 @@
-import { closeSync, openSync, readSync, realpathSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { closeSync, openSync, readSync } from 'node:fs';
+import { basename, join } from 'node:path';
 
 import { BadRequestException } from '@nestjs/common';
 
@@ -40,9 +40,17 @@ export function detectImageMime(header: Buffer): string | null {
  * Reads the upload header from disk (multer `diskStorage`) or from the in-memory
  * buffer (multer `memoryStorage`, used in tests) and ensures the actual bytes
  * match an allowed image type. Throws `BadRequestException` otherwise.
+ *
+ * `uploadDir` must be the storage service's fixed upload directory. Multer
+ * generates the filename; only its basename is joined to that trusted root so
+ * no path from the request can escape it.
  */
-export function assertImageMagic(file: Express.Multer.File, allowed: Set<string>): void {
-	const header = readUploadHeader(file);
+export function assertImageMagic(
+	file: Express.Multer.File,
+	allowed: Set<string>,
+	uploadDir: string,
+): void {
+	const header = readUploadHeader(file, uploadDir);
 	const detected = header ? detectImageMime(header) : null;
 	if (!detected || !allowed.has(detected) || detected !== file.mimetype) {
 		throw new BadRequestException(
@@ -53,35 +61,14 @@ export function assertImageMagic(file: Express.Multer.File, allowed: Set<string>
 	}
 }
 
-const UPLOADS_ROOT = resolve(process.cwd(), 'uploads');
-const UPLOADS_ROOT_WITH_SEPARATOR = `${UPLOADS_ROOT}${process.platform === 'win32' ? '\\' : '/'}`;
-
-function resolveSafeUploadPath(uploadPath: string): string {
-	const resolvedPath = resolve(uploadPath);
-	let canonicalPath: string;
-	let canonicalRoot: string;
-	try {
-		canonicalPath = realpathSync(resolvedPath);
-		canonicalRoot = realpathSync(UPLOADS_ROOT);
-	} catch {
-		throw new BadRequestException('Invalid upload path');
-	}
-
-	const canonicalRootWithSeparator = `${canonicalRoot}${process.platform === 'win32' ? '\\' : '/'}`;
-	if (canonicalPath !== canonicalRoot && !canonicalPath.startsWith(canonicalRootWithSeparator)) {
-		throw new BadRequestException('Invalid upload path');
-	}
-	return canonicalPath;
-}
-
-function readUploadHeader(file: Express.Multer.File): Buffer | null {
+function readUploadHeader(file: Express.Multer.File, uploadDir: string): Buffer | null {
 	if (file.buffer && file.buffer.length > 0) {
 		return file.buffer.subarray(0, 12);
 	}
 	if (!file.path) {
 		return null;
 	}
-	const safePath = resolveSafeUploadPath(file.path);
+	const safePath = join(uploadDir, basename(file.path));
 	const descriptor = openSync(safePath, 'r');
 	try {
 		const header = Buffer.alloc(12);

@@ -33,7 +33,7 @@ export class StudentPhotoStorageService implements OnModuleInit {
 			throw new PayloadTooLargeException('Photo must be 2 MB or smaller');
 		}
 		// The client-supplied mimetype above is not enough: verify the bytes too.
-		assertImageMagic(file, STUDENT_PHOTO_ALLOWED_MIME);
+		assertImageMagic(file, STUDENT_PHOTO_ALLOWED_MIME, STUDENT_PHOTO_UPLOAD_DIR);
 		return file;
 	}
 

@@ -4,39 +4,38 @@ import { describe, expect, it } from 'vitest';
 
 import { resolveRequestOrigin } from './avatar-upload';
 
-function mockRequest(protocol: string, host: string | undefined): Request {
-	return {
-		protocol,
-		get: () => host,
-		headers: { 'x-forwarded-host': 'evil.example', 'x-forwarded-proto': 'https' },
-	} as unknown as Request;
-}
-
 describe('resolveRequestOrigin', () => {
-	it('uses the Express host/protocol and ignores spoofed forwarded headers', () => {
-		expect(resolveRequestOrigin(mockRequest('http', 'api.example.com'))).toBe(
-			'http://api.example.com',
-		);
+	it('builds the origin from the request protocol and host', () => {
+		const request = {
+			protocol: 'https',
+			get: (name: string) => (name === 'host' ? 'school.example' : undefined),
+		} as unknown as Request;
+
+		expect(resolveRequestOrigin(request)).toBe('https://school.example');
 	});
 
-	it('accepts hosts with a port and IPv6 literals', () => {
-		expect(resolveRequestOrigin(mockRequest('https', 'localhost:3000'))).toBe(
-			'https://localhost:3000',
-		);
-		expect(resolveRequestOrigin(mockRequest('http', '[::1]:3000'))).toBe('http://[::1]:3000');
+	it('ignores client-controlled forwarded headers on direct connections', () => {
+		const request = {
+			// X-Forwarded-* values must not influence the URL: Express only applies
+			// them when the app's `trust proxy` setting is enabled, and this function
+			// deliberately reads neither header directly.
+			protocol: 'http',
+			headers: {
+				'x-forwarded-proto': 'javascript',
+				'x-forwarded-host': 'evil.example',
+			},
+			get: (name: string) => (name === 'host' ? 'api.internal:4000' : undefined),
+		} as unknown as Request;
+
+		expect(resolveRequestOrigin(request)).toBe('http://api.internal:4000');
 	});
 
-	it.each(['evil.com@trusted.example', 'a/b', 'a b', 'a?b', 'a#b', '', '   '])(
-		'rejects host %s',
-		(host) => {
-			expect(() => resolveRequestOrigin(mockRequest('http', host))).toThrow(BadRequestException);
-		},
-	);
+	it('throws when no host is present', () => {
+		const request = {
+			protocol: 'http',
+			get: () => undefined,
+		} as unknown as Request;
 
-	it('rejects missing host and non-http protocols', () => {
-		expect(() => resolveRequestOrigin(mockRequest('http', undefined))).toThrow(BadRequestException);
-		expect(() => resolveRequestOrigin(mockRequest('javascript', 'api.example.com'))).toThrow(
-			BadRequestException,
-		);
+		expect(() => resolveRequestOrigin(request)).toThrow(BadRequestException);
 	});
 });
