@@ -221,6 +221,7 @@ export class MessagesRepository {
 					lastMessageAt: now,
 					lastMessagePreview: input.body.replace(/\s+/g, ' ').slice(0, 200),
 					lastMessageDirection: input.direction,
+					lastMessageKind: input.kind ?? 'message',
 					needsReply: input.direction === 'from_family',
 					updatedAt: now,
 				})

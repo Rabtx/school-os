@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 
-import type { MembershipRecord, MessageDirection } from '@/database/schema';
+import type { MembershipRecord, MessageDirection, MessageKind } from '@/database/schema';
 import { AccessScopeService } from '@/modules/access-scope/access-scope.service';
 import { hasManagementRole } from '@/modules/memberships/membership-roles';
 import { MembershipsService } from '@/modules/memberships/memberships.service';
@@ -33,6 +33,7 @@ export type ThreadView = {
 	lastMessageAt: string;
 	lastMessagePreview: string;
 	lastMessageDirection: MessageDirection;
+	lastMessageKind: MessageKind;
 };
 
 const fullName = (person: { firstName: string; lastName: string }) =>
@@ -285,5 +286,6 @@ function toThreadView(row: ThreadRow): ThreadView {
 		lastMessageAt: row.thread.lastMessageAt.toISOString(),
 		lastMessagePreview: row.thread.lastMessagePreview,
 		lastMessageDirection: row.thread.lastMessageDirection,
+		lastMessageKind: row.thread.lastMessageKind,
 	};
 }

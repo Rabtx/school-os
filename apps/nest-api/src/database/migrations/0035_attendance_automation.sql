@@ -13,4 +13,5 @@ ALTER TABLE "attendance_rule_runs" ADD CONSTRAINT "attendance_rule_runs_tenant_i
 CREATE UNIQUE INDEX "attendance_rule_runs_unique" ON "attendance_rule_runs" USING btree ("tenant_id","run_date","rule");--> statement-breakpoint
 ALTER TABLE "messages" ADD COLUMN "kind" varchar(24) DEFAULT 'message' NOT NULL;--> statement-breakpoint
 ALTER TABLE "messages" ADD CONSTRAINT "messages_kind_check" CHECK ("kind" IN ('message', 'absence_alert'));--> statement-breakpoint
+ALTER TABLE "message_threads" ADD COLUMN "last_message_kind" varchar(24) DEFAULT 'message' NOT NULL;--> statement-breakpoint
 CREATE INDEX "messages_tenant_kind_created_idx" ON "messages" USING btree ("tenant_id","kind","created_at");

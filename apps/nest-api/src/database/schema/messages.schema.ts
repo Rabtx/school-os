@@ -45,6 +45,11 @@ export const messageThreads = pgTable(
 			.$type<MessageDirection>()
 			.notNull()
 			.default('to_family'),
+		/** So the list can say an automatic alert went, not that someone replied. */
+		lastMessageKind: varchar('last_message_kind', { length: 24 })
+			.$type<MessageKind>()
+			.notNull()
+			.default('message'),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 	},

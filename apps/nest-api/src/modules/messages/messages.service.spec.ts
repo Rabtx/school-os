@@ -17,6 +17,7 @@ const threadRow = {
 		lastMessageAt: new Date('2026-10-29T09:02:00Z'),
 		lastMessagePreview: 'He has fever since last night',
 		lastMessageDirection: 'from_family' as const,
+		lastMessageKind: 'message' as const,
 	},
 	guardian: {
 		id: 'guardian-1',
