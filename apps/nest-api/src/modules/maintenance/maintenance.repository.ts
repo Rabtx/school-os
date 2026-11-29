@@ -5,6 +5,7 @@ import { DatabaseService } from '@/database/database.service';
 import {
 	authChallenges,
 	membershipInvites,
+	phoneChallenges,
 	sessions,
 	totpFactors,
 	webauthnAuthenticationChallenges,
@@ -34,37 +35,43 @@ export class MaintenanceRepository {
 		const dayAgo = new Date(now.getTime() - DAY_MS);
 		const monthAgo = new Date(now.getTime() - 30 * DAY_MS);
 
-		const [challenges, webauthn, staleSessions, invites, totpSetups] = await Promise.all([
-			this.database.db
-				.delete(authChallenges)
-				.where(lt(authChallenges.expiresAt, dayAgo))
-				.returning({ id: authChallenges.id }),
-			this.database.db
-				.delete(webauthnAuthenticationChallenges)
-				.where(lt(webauthnAuthenticationChallenges.expiresAt, dayAgo))
-				.returning({ id: webauthnAuthenticationChallenges.id }),
-			this.database.db
-				.delete(sessions)
-				.where(
-					or(
-						lt(sessions.expiresAt, monthAgo),
-						and(isNotNull(sessions.revokedAt), lt(sessions.revokedAt, monthAgo)),
-					),
-				)
-				.returning({ id: sessions.id }),
-			this.database.db
-				.update(membershipInvites)
-				.set({ status: 'expired', updatedAt: now })
-				.where(and(eq(membershipInvites.status, 'pending'), lt(membershipInvites.expiresAt, now)))
-				.returning({ id: membershipInvites.id }),
-			this.database.db
-				.delete(totpFactors)
-				.where(and(eq(totpFactors.isEnabled, false), lt(totpFactors.updatedAt, dayAgo)))
-				.returning({ userId: totpFactors.userId }),
-		]);
+		const [challenges, phoneCodes, webauthn, staleSessions, invites, totpSetups] =
+			await Promise.all([
+				this.database.db
+					.delete(authChallenges)
+					.where(lt(authChallenges.expiresAt, dayAgo))
+					.returning({ id: authChallenges.id }),
+				this.database.db
+					.delete(phoneChallenges)
+					.where(lt(phoneChallenges.expiresAt, dayAgo))
+					.returning({ id: phoneChallenges.id }),
+				this.database.db
+					.delete(webauthnAuthenticationChallenges)
+					.where(lt(webauthnAuthenticationChallenges.expiresAt, dayAgo))
+					.returning({ id: webauthnAuthenticationChallenges.id }),
+				this.database.db
+					.delete(sessions)
+					.where(
+						or(
+							lt(sessions.expiresAt, monthAgo),
+							and(isNotNull(sessions.revokedAt), lt(sessions.revokedAt, monthAgo)),
+						),
+					)
+					.returning({ id: sessions.id }),
+				this.database.db
+					.update(membershipInvites)
+					.set({ status: 'expired', updatedAt: now })
+					.where(and(eq(membershipInvites.status, 'pending'), lt(membershipInvites.expiresAt, now)))
+					.returning({ id: membershipInvites.id }),
+				this.database.db
+					.delete(totpFactors)
+					.where(and(eq(totpFactors.isEnabled, false), lt(totpFactors.updatedAt, dayAgo)))
+					.returning({ userId: totpFactors.userId }),
+			]);
 
 		return {
-			authChallenges: challenges.length,
+			// Email and phone codes are both one-time sign-in codes.
+			authChallenges: challenges.length + phoneCodes.length,
 			webauthnChallenges: webauthn.length,
 			sessions: staleSessions.length,
 			expiredInvites: invites.length,

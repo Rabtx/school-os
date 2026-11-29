@@ -253,6 +253,13 @@
 			"when": 1787470000000,
 			"tag": "0035_attendance_automation",
 			"breakpoints": true
+		},
+		{
+			"idx": 38,
+			"version": "7",
+			"when": 1787480000000,
+			"tag": "0036_phone_sign_in",
+			"breakpoints": true
 		}
 	]
 }

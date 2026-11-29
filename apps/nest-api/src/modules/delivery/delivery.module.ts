@@ -7,15 +7,16 @@ import { MessagesModule } from '@/modules/messages/messages.module';
 import { NotificationsModule } from '@/modules/notifications/notifications.module';
 import { OutboxDispatchService } from '@/modules/notifications/outbox-dispatch.service';
 import { RulesModule } from '@/modules/rules/rules.module';
+import { SmsModule } from '@/modules/sms/sms.module';
 import { TenantsModule } from '@/modules/tenants/tenants.module';
 import { MessageSentOutboxHandler, NoticeSentOutboxHandler } from './delivery-outbox.handlers';
 import { DeliveryRepository } from './delivery.repository';
 import { DeliveryService } from './delivery.service';
 import { DeliveryWorkerService } from './delivery-worker.service';
 import { MessagingController } from './messaging.controller';
-import { SMS_PROVIDER, WHATSAPP_PROVIDER } from './providers/delivery-provider';
+import { WHATSAPP_PROVIDER } from './providers/delivery-provider';
 import { MetaWhatsAppProvider } from './providers/meta-whatsapp.provider';
-import { SandboxSmsProvider, SandboxWhatsAppProvider } from './providers/sandbox.providers';
+import { SandboxWhatsAppProvider } from './providers/sandbox.providers';
 import { WhatsAppWebhookController } from './whatsapp-webhook.controller';
 
 @Module({
@@ -26,6 +27,7 @@ import { WhatsAppWebhookController } from './whatsapp-webhook.controller';
 		NotificationsModule,
 		RulesModule,
 		MessagesModule,
+		SmsModule,
 	],
 	controllers: [MessagingController, WhatsAppWebhookController],
 	providers: [
@@ -49,7 +51,6 @@ import { WhatsAppWebhookController } from './whatsapp-webhook.controller';
 				return new SandboxWhatsAppProvider();
 			},
 		},
-		{ provide: SMS_PROVIDER, useFactory: () => new SandboxSmsProvider() },
 	],
 	exports: [DeliveryService],
 })
