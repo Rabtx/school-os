@@ -267,6 +267,13 @@
 			"when": 1787490000000,
 			"tag": "0037_guardian_consents",
 			"breakpoints": true
+		},
+		{
+			"idx": 40,
+			"version": "7",
+			"when": 1787500000000,
+			"tag": "0038_medical_access",
+			"breakpoints": true
 		}
 	]
 }

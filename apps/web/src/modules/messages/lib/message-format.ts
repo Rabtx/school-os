@@ -1,6 +1,7 @@
 import type {
 	AlertDelivery,
 	DeliveryStatus,
+	MessageKind,
 	ThreadMessage,
 	ThreadSummary,
 	Viewer,
@@ -60,6 +61,7 @@ export function threadTitle(thread: ThreadSummary, viewer: Viewer): string {
 export function previewPrefix(thread: ThreadSummary, viewer: Viewer): string {
 	if (viewer === "family") return thread.lastMessageDirection === "from_family" ? "You: " : "";
 	if (thread.lastMessageKind === "absence_alert") return "Absence alert: ";
+	if (thread.lastMessageKind === "privacy_notice") return "Privacy notice: ";
 	return thread.lastMessageDirection === "to_family" ? "Replied: " : "";
 }
 
@@ -99,8 +101,8 @@ export function messageMeta(
 		message.senderName && !message.mine ? message.senderName : null,
 		`${channel} · ${time}`,
 	];
-	// An absence alert has no sender, but staff want to know whether it reached the family.
-	const ours = message.mine || (viewer === "school" && message.kind === "absence_alert");
+	// A system message has no sender, but staff want to know whether it reached the family.
+	const ours = message.mine || (viewer === "school" && message.kind !== "message");
 	if (ours) {
 		if (message.status === "read") parts.push("Read");
 		else if (message.delivery) {
@@ -144,4 +146,11 @@ export function alertDeliveryBadge(delivery: AlertDelivery | null): {
 /** "9:30 AM" for a time in the Alerts log. */
 export function clockTime(iso: string): string {
 	return new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+}
+
+/** The label over a message the school's systems sent; null for one a person wrote. */
+export function systemLabel(kind: MessageKind): string | null {
+	if (kind === "absence_alert") return "Absence alert · WhatsApp template";
+	if (kind === "privacy_notice") return "Privacy notice";
+	return null;
 }

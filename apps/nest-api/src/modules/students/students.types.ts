@@ -22,7 +22,8 @@ export type PublicStudent = {
 	postalCode: string | null;
 	country: string | null;
 	bloodGroup: string | null;
-	medicalNotes: string | null;
+	/** The notes themselves are only returned by opening them, with a reason (medical-notes). */
+	hasMedicalNotes: boolean;
 	emergencyContactName: string | null;
 	emergencyContactPhone: string | null;
 	admittedOn: string | null;
@@ -75,7 +76,7 @@ export function toPublicStudent(student: StudentRecord): PublicStudent {
 		postalCode: student.postalCode,
 		country: student.country,
 		bloodGroup: student.bloodGroup,
-		medicalNotes: student.medicalNotes,
+		hasMedicalNotes: Boolean(student.medicalNotes?.trim()),
 		emergencyContactName: student.emergencyContactName,
 		emergencyContactPhone: student.emergencyContactPhone,
 		admittedOn: student.admittedOn,

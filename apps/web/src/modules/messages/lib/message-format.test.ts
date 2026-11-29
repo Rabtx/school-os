@@ -6,6 +6,7 @@ import {
 	guardianLine,
 	messageMeta,
 	previewPrefix,
+	systemLabel,
 	threadTitle,
 } from "./message-format";
 
@@ -49,6 +50,8 @@ describe("message format", () => {
 				"school",
 			),
 		).toBe("Absence alert: ");
+		expect(systemLabel("privacy_notice")).toBe("Privacy notice");
+		expect(systemLabel("message")).toBeNull();
 		expect(previewPrefix({ ...thread, lastMessageDirection: "to_family" }, "school")).toBe(
 			"Replied: ",
 		);

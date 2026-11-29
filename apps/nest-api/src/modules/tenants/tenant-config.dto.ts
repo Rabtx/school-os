@@ -18,6 +18,8 @@ export const updateOrganizationConfigSchema = z
 			.object({
 				academicYearStartMonth: z.number().int().min(1).max(12).optional(),
 				attendanceGraceMinutes: z.number().int().min(0).max(120).optional(),
+				medicalAccess: z.enum(['leadership', 'leadership_and_class_teacher']).optional(),
+				notifyFamilyOnMedicalAccess: z.boolean().optional(),
 				quietHoursStart: timeSchema.optional(),
 				quietHoursEnd: timeSchema.optional(),
 			})

@@ -20,6 +20,7 @@ export * from './guardians.schema';
 export * from './homework-assignments.schema';
 export * from './homework-recipients.schema';
 export * from './homework-submissions.schema';
+export * from './medical-access-logs.schema';
 export * from './membership-invites.schema';
 export * from './membership-roles.schema';
 export * from './message-deliveries.schema';

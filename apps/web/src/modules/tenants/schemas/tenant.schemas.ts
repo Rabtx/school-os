@@ -60,6 +60,8 @@ export const updateOrganizationConfigSchema = z
 				attendanceGraceMinutes: z.number().int().min(0).max(120),
 				quietHoursStart: timeSchema,
 				quietHoursEnd: timeSchema,
+				medicalAccess: z.enum(["leadership", "leadership_and_class_teacher"]),
+				notifyFamilyOnMedicalAccess: z.boolean(),
 			})
 			.partial()
 			.optional(),

@@ -117,6 +117,8 @@ function toPublicSettings(settings: TenantSettingsRecord) {
 		attendanceGraceMinutes: settings.attendanceGraceMinutes,
 		quietHoursStart: formatTimeValue(settings.quietHoursStart),
 		quietHoursEnd: formatTimeValue(settings.quietHoursEnd),
+		medicalAccess: settings.medicalAccess,
+		notifyFamilyOnMedicalAccess: settings.notifyFamilyOnMedicalAccess,
 	};
 }
 
