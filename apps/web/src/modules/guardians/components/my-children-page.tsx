@@ -10,6 +10,7 @@ import { useMemo, useState } from "react";
 import { LeaveRequests } from "@/modules/approvals";
 import { StudentIdCard } from "@/modules/students/components/student-id-card";
 import { StudentRosterCards } from "@/modules/students/components/student-roster-cards";
+import { MyConsentPanel } from "@/modules/consent";
 import { useTenantContext } from "@/modules/tenants";
 import { useMyChildrenQuery } from "../hooks/use-guardian-queries";
 import { linkedStudentToCardStudent } from "../utils/linked-student.utils";
@@ -88,6 +89,8 @@ export function MyChildrenPage() {
 					) : null}
 				</div>
 			</header>
+
+			<MyConsentPanel tenantId={tenantId} />
 
 			{children.length > 0 ? (
 				<LeaveRequests

@@ -74,6 +74,8 @@ export type TenantCommunicationPolicyConfig = {
 	emailFallbackEnabled: boolean;
 	notifyAllGuardians: boolean;
 	sickReportRequiresNote: boolean;
+	/** Message a family on WhatsApp or SMS only once they agreed. */
+	requireConsent: boolean;
 };
 
 export type OrganizationConfig = {
