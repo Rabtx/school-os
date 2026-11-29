@@ -5,7 +5,7 @@ type: feature
 from: pm
 to: backend
 priority: normal
-status: doing
+status: done
 assignee: backend
 reviewer: none
 parent: none
@@ -62,9 +62,27 @@ Messaging checks consent before sending; medical fields are only returned with a
   `consent.database.integration-spec.ts`); browser check as the principal and as a parent signed
   in by phone.
 
-**PR B (next): medical access.** Medical notes leave normal student responses. Opening them needs
-a reason (Figma `210:132707`), is logged every time, and the family can be told. Settings
-control who can open them.
+**PR B: medical access.**
+- Student responses carry `hasMedicalNotes` instead of the notes. They had reached every screen
+  that listed students; the dashboard even showed them as a student's list note.
+- `POST students/:id/medical-notes/open` needs a reason (unwell, trip, family asked, or other with
+  a note). Every opening goes to `medical_access_logs` and the audit log.
+- Who may open them is a school setting: leadership only (default), or also the homeroom teacher.
+  With "tell the family" on (default), each guardian gets a privacy notice in their thread saying
+  who opened the notes and why.
+- `GET students/:id/medical-notes/log` for leadership.
+- Web: a Medical notes section on the student profile. It opens in place with the Figma content
+  (what happens, why, then the notes), because the profile is already a modal drawer and a
+  dialog on top of it could not take clicks. Plus the Medical notes section in Settings · Privacy
+  & consent.
+- Validation: nest-api unit 263/263; fresh database e2e 17/17, integration 27/27 (new
+  `medical-notes.database.integration-spec.ts`); browser check as the principal: opened a
+  student's notes, one log row, family notice sent.
 
 ## Resolution
+
+Done in two PRs: #138 (consent) and the medical access PR. Not done: staff recording consent
+given on paper (the model stores `source: staff`, but no screen or endpoint writes it yet), the
+Photos and Records sections of the Figma privacy page, and the activity log screen. Opening logs
+are in the API and the audit log, but no screen lists them yet.
 
