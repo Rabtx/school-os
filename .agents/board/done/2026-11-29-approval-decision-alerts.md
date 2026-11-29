@@ -5,12 +5,12 @@ type: feature
 from: pm
 to: backend
 priority: normal
-status: open
-assignee: none
+status: done
+assignee: backend
 reviewer: none
 parent: str-approvals-engine
 depends_on: []
-branch: none
+branch: ccr-1a427c80-85k1fu
 worktree: none
 scope: ["apps/nest-api/src/modules/approvals/**", "apps/nest-api/src/modules/delivery/**"]
 allowed_shared: []
@@ -53,4 +53,25 @@ and an undone approval sends nothing.
 - `bun run lint`, `bun run typecheck`, `bun run test` with specs for approve, decline, undo and expiry.
 
 ## Resolution
+
+- `approvals.decided.v1` outbox events are queued on approve (held until one second after the
+  15-second undo window, via `next_attempt_at`), on decline (at once), and on lazy expiry (one
+  per expired request).
+- `ApprovalDecidedOutboxHandler` acts only while the request still has that exact decision
+  (status and `decided_at`). An undone approval is never announced, and neither is one undone
+  then re-approved before a fresh event.
+- Request types opt in with `familyUpdate`. Leave tells the guardian who asked, in their thread
+  about the child, as a `request_update` message: approved, declined with the reason, or expired.
+  WhatsApp follows through delivery with consent.
+- Staff requesters see their decided requests in the notifications panel for three days after the
+  undo window, from the existing "mine" endpoint. No WhatsApp is sent to staff.
+- Migration `0039_request_updates`.
+
+**Validation:** nest-api unit 263/263 (approve queues past the undo window, decline queues at
+once); fresh database e2e 17/17, integration 31/31 (new
+`approval-decided.database.integration-spec.ts`: approved and declined leave reach the parent,
+an undone or re-decided approval sends nothing, the queue timing, and an expiry). Browser: a
+parent asked for leave, the principal approved it, and about 20 seconds later the parent's
+conversation showed "Request update: Your leave request for Rohan (Tue 1 to Wed 2 Dec) was
+approved."
 
