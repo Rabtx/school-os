@@ -180,11 +180,26 @@ export class MessagesService {
 	 * The attendance rules found the child absent: the alert joins the guardian's thread about them,
 	 * and the outbox sends it on WhatsApp with the `absence_alert` template.
 	 */
-	async sendAbsenceAlert(input: {
+	sendAbsenceAlert(input: {
 		tenantId: string;
 		guardianId: string;
 		studentId: string;
 		body: string;
+		now?: Date;
+	}) {
+		return this.sendSystemNotice({ ...input, kind: 'absence_alert' });
+	}
+
+	/**
+	 * Something the school's systems tell a family on their own (an absence alert, a privacy
+	 * notice): no sender, it joins the thread about the child and goes out like any message.
+	 */
+	async sendSystemNotice(input: {
+		tenantId: string;
+		guardianId: string;
+		studentId: string;
+		body: string;
+		kind: Exclude<MessageKind, 'message'>;
 		now?: Date;
 	}) {
 		return this.messages.send({
@@ -195,7 +210,7 @@ export class MessagesService {
 			senderMembershipId: null,
 			body: input.body,
 			channel: 'whatsapp',
-			kind: 'absence_alert',
+			kind: input.kind,
 			now: input.now,
 		});
 	}
