@@ -48,8 +48,8 @@ describe('assertImageMagic', () => {
 	});
 
 	it('rejects an empty upload', () => {
-		expect(() => assertImageMagic(mockFile('image/png', Buffer.alloc(0)), ALLOWED, UPLOAD_DIR)).toThrow(
-			BadRequestException,
-		);
+		expect(() =>
+			assertImageMagic(mockFile('image/png', Buffer.alloc(0)), ALLOWED, UPLOAD_DIR),
+		).toThrow(BadRequestException);
 	});
 });
