@@ -52,3 +52,5 @@ CREATE INDEX "ai_conversations_member_updated_idx" ON "ai_conversations" USING b
 CREATE INDEX "ai_turns_conversation_created_idx" ON "ai_turns" USING btree ("conversation_id","created_at");--> statement-breakpoint
 CREATE INDEX "ai_turns_member_created_idx" ON "ai_turns" USING btree ("membership_id","created_at");--> statement-breakpoint
 CREATE INDEX "ai_actions_member_status_idx" ON "ai_actions" USING btree ("membership_id","status");
+--> statement-breakpoint
+UPDATE "navigation_items" SET "label" = 'Ask School OS' WHERE "key" = 'ai-assist';
