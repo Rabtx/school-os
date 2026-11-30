@@ -82,8 +82,12 @@ test.describe("principal", () => {
 		await page.getByRole("checkbox", { name: "Also show as a banner on every screen" }).click();
 		await page.getByLabel("Importance").selectOption("urgent");
 		await page.getByRole("button", { name: "Send now" }).click();
-		// The confirm dialog.
-		await page.getByRole("button", { name: "Send now" }).last().click();
+		// Click inside the confirm dialog itself: `.last()` could still find the composer's button
+		// if the dialog had not opened yet.
+		await page
+			.getByRole("dialog", { name: "Send Gate 2 is closed today?" })
+			.getByRole("button", { name: "Send now" })
+			.click();
 		await expect(page.getByText("Gate 2 is closed today is sent")).toBeVisible();
 
 		await page.goto("/admin/students");
