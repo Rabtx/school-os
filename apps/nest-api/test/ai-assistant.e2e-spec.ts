@@ -11,6 +11,7 @@ import { DatabaseService } from '@/database/database.service';
 import {
 	academicYears,
 	aiActions,
+	approvalRequests,
 	aiTurns,
 	campuses,
 	classes,
@@ -313,6 +314,85 @@ describe('AI assistant (e2e, scripted model)', () => {
 			answer: 'I can’t help with that one.',
 			blocks: [],
 		});
+	});
+
+	it('proposes declining a request only with a reason, and declines it on confirm', async () => {
+		const parentMembership = await database.db
+			.select({ id: memberships.id })
+			.from(memberships)
+			.where(and(eq(memberships.tenantId, tenantId), eq(memberships.role, 'parent')));
+		const [request] = await database.db
+			.insert(approvalRequests)
+			.values({
+				tenantId,
+				type: 'leave',
+				status: 'pending',
+				approverRole: 'leadership',
+				dedupeKey: `leave:${randomUUID()}`,
+				requestedByMembershipId: parentMembership[0]!.id,
+				payload: {
+					studentId,
+					studentName: 'Saad Javed',
+					sectionId: randomUUID(),
+					sectionName: '7-B',
+					campusId: randomUUID(),
+					fromDate: '2026-12-03',
+					toDate: '2026-12-03',
+					days: ['2026-12-03'],
+					attendance: { marked: 0, attended: 0, excused: 0 },
+					tests: [],
+					reason: 'sick',
+				},
+			})
+			.returning();
+
+		claude.callTool('decide_request', { approvalId: request!.id, decision: 'decline' });
+		claude.callTool('decide_request', {
+			approvalId: request!.id,
+			decision: 'decline',
+			reason: 'Exams start that day',
+		});
+		claude.answer('Declining Saad’s leave is ready for you to confirm.');
+		const { turn } = await assistant.ask(userIds.principal!, tenantId, {
+			question: 'Decline Saad’s leave, exams start that day',
+		});
+		expect(JSON.stringify(claude.sent.at(-2)!.body.messages)).toContain('Not possible: Say why');
+		const proposal = turn.blocks[0] as { type: string; actionId: string; title: string };
+		expect(proposal).toMatchObject({ type: 'proposal', title: 'Decline: Leave for Saad Javed' });
+		const [stillPending] = await database.db
+			.select({ status: approvalRequests.status })
+			.from(approvalRequests)
+			.where(eq(approvalRequests.id, request!.id));
+		expect(stillPending?.status).toBe('pending');
+
+		const done = await assistant.confirmAction(userIds.principal!, tenantId, proposal.actionId);
+		expect(done).toMatchObject({ status: 'done', summary: 'Declined Leave for Saad Javed.' });
+		const [decided] = await database.db
+			.select({ status: approvalRequests.status, reason: approvalRequests.decisionReason })
+			.from(approvalRequests)
+			.where(eq(approvalRequests.id, request!.id));
+		expect(decided).toEqual({ status: 'declined', reason: 'Exams start that day' });
+	});
+
+	it('tells the dashboard what needs the person today, without the model', async () => {
+		const sentBefore = claude.sent.length;
+		const { items } = await assistant.today(userIds.principal!, tenantId);
+		expect(items.map((item) => item.id)).toEqual(expect.arrayContaining(['attendance']));
+		expect(items.find((item) => item.id === 'attendance')).toMatchObject({
+			title: "No one is marked on today's roll call yet",
+		});
+		const teacher = await assistant.today(userIds.teacher!, tenantId);
+		expect(teacher.items.map((item) => item.id)).not.toContain('approvals');
+		expect(claude.sent).toHaveLength(sentBefore);
+	});
+
+	it('answers about a class it cannot find with the classes it can', async () => {
+		claude.callTool('class_marks', { className: '9-Z' });
+		claude.answer('There is no class 9-Z.');
+		await assistant.ask(userIds.principal!, tenantId, { question: 'Marks in 9-Z?' });
+		expect(JSON.stringify(claude.sent.at(-1)!.body.messages)).toContain(
+			'No class called 9-Z. Classes: 7-B',
+		);
 	});
 
 	it('stays off when the school turns it off, and lets a proposal be cancelled', async () => {

@@ -1,10 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import * as z from 'zod';
 
 import { ApprovalsService } from '@/modules/approvals/approvals.service';
 import { AttendanceService } from '@/modules/attendance/attendance.service';
 import type { AssistantBlock } from '../assistant.blocks';
-import { type AssistantTool, readTool } from '../assistant.tool';
+import { type AssistantTool, readTool, writeTool } from '../assistant.tool';
 import { percent, studentHref } from './format';
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'A date as YYYY-MM-DD');
@@ -18,7 +18,12 @@ export class SchoolTools {
 	) {}
 
 	tools(): AssistantTool[] {
-		return [this.overview(), this.attendanceReport(), this.approvalsWaiting()];
+		return [
+			this.overview(),
+			this.attendanceReport(),
+			this.approvalsWaiting(),
+			this.decideRequest(),
+		];
 	}
 
 	private overview() {
@@ -172,12 +177,79 @@ export class SchoolTools {
 		});
 	}
 
+	private decideRequest() {
+		const input = z
+			.object({
+				approvalId: z.string().uuid().describe('From approvals_waiting'),
+				decision: z.enum(['approve', 'decline']),
+				reason: z
+					.string()
+					.trim()
+					.min(3)
+					.max(500)
+					.optional()
+					.describe('Needed to decline; the requester sees it'),
+			})
+			.strict();
+		return writeTool({
+			name: 'decide_request',
+			audience: 'leadership',
+			description:
+				'Propose approving or declining one waiting request. The person sees the request and confirms; only then is it decided. Declining needs a short reason the requester will read.',
+			input,
+			describe: async (context, value) => {
+				if (value.decision === 'decline' && !value.reason) {
+					throw new BadRequestException({
+						code: 'AI_REASON_REQUIRED',
+						message: 'Say why it is declined; the family or teacher reads the reason.',
+					});
+				}
+				const request = await this.approvals.get(
+					context.userId,
+					context.tenantId,
+					value.approvalId,
+				);
+				return {
+					title: `${value.decision === 'approve' ? 'Approve' : 'Decline'}: ${request.card.title}`,
+					facts: [
+						{ label: 'Request', value: `${request.label} · ${request.card.subtitle}` },
+						...request.card.facts.slice(0, 4),
+						...(value.decision === 'approve'
+							? [{ label: 'Then', value: request.card.outcome }]
+							: [{ label: 'Reason', value: value.reason ?? '' }]),
+					],
+					confirmLabel: value.decision === 'approve' ? request.card.approveLabel : 'Decline',
+				};
+			},
+			execute: async (context, value) => {
+				if (value.decision === 'approve') {
+					const decided = await this.approvals.approve(
+						context.userId,
+						context.tenantId,
+						value.approvalId,
+					);
+					return {
+						summary: decided.effect?.headline ?? `Approved ${decided.card.title}.`,
+						href: '/admin/approvals',
+					};
+				}
+				const decided = await this.approvals.decline(
+					context.userId,
+					context.tenantId,
+					value.approvalId,
+					value.reason ?? '',
+				);
+				return { summary: `Declined ${decided.card.title}.`, href: '/admin/approvals' };
+			},
+		});
+	}
+
 	private approvalsWaiting() {
 		return readTool({
 			name: 'approvals_waiting',
 			audience: 'leadership',
 			description:
-				'Requests waiting for a decision (leave, attendance and marks changes, notices). The assistant cannot approve; it can only show them.',
+				'Requests waiting for a decision (leave, attendance and marks changes, notices), with their ids for decide_request.',
 			input: z.object({}).strict(),
 			run: async (context) => {
 				const queue = await this.approvals.getQueue(context.userId, context.tenantId);
@@ -186,6 +258,7 @@ export class SchoolTools {
 					data: {
 						waiting: queue.pending.length,
 						items: pending.map((item) => ({
+							approvalId: item.id,
 							type: item.type,
 							title: item.card.title,
 							subtitle: item.card.subtitle,

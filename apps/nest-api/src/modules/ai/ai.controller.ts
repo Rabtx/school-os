@@ -43,6 +43,12 @@ export class AiController {
 		return this.assistant.status(tenant.userId, tenant.tenantId);
 	}
 
+	@Get('today')
+	@ApiOperation({ summary: 'What needs this person today, for the dashboard card' })
+	today(@CurrentTenant() tenant: TenantContext) {
+		return this.assistant.today(tenant.userId, tenant.tenantId);
+	}
+
 	@Post('ask')
 	@HttpCode(HttpStatus.OK)
 	@Throttle({ default: { limit: 20, ttl: 60_000 } })

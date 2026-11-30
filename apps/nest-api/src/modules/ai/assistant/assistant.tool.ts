@@ -8,7 +8,10 @@ export type AssistantContext = {
 	userId: string;
 	tenantId: string;
 	membershipId: string;
+	/** The membership's primary role; `roles` adds any extra ones. */
+	role: MembershipRecord['role'];
 	roles: MembershipRecord['role'][];
+	campusId: string | null;
 	leadership: boolean;
 	/** The school's own date today, `YYYY-MM-DD`. */
 	today: string;
