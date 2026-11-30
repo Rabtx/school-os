@@ -1,5 +1,7 @@
 import * as z from 'zod';
 
+import { pageQueryShape } from '@/common/validation/page-query.schema';
+
 const assessmentTypeSchema = z.enum(['quiz', 'test', 'exam']);
 const assessmentStatusSchema = z.enum(['draft', 'published', 'closed']);
 export const assessmentResultStatusSchema = z.enum(['pending', 'graded', 'absent']);
@@ -123,6 +125,7 @@ export const listAssessmentsQuerySchema = z
 	.object({
 		sectionSubjectId: z.string().uuid().optional(),
 		status: assessmentStatusSchema.optional(),
+		...pageQueryShape,
 	})
 	.strict();
 

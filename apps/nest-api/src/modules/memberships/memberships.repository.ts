@@ -49,6 +49,25 @@ export class MembershipsRepository {
 		return membership ?? null;
 	}
 
+	async findActiveByIdAndTenant(tenantId: string, membershipId: string) {
+		const [membership] = await this.database.db
+			.select()
+			.from(memberships)
+			.where(
+				and(
+					eq(memberships.id, membershipId),
+					eq(memberships.tenantId, tenantId),
+					eq(memberships.status, 'active'),
+				),
+			)
+			.limit(1);
+		return membership ?? null;
+	}
+
+	/**
+	 * Not tenant-scoped: only for resolving a signed session or token to its membership, where the
+	 * caller then checks the user and tenant. Request handlers use `findActiveByIdAndTenant`.
+	 */
 	async findActiveById(membershipId: string) {
 		const [membership] = await this.database.db
 			.select()

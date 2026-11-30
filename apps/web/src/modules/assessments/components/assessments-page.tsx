@@ -16,6 +16,7 @@ import {
 	useClientDataTable,
 } from "@/components/data-table";
 import { ListPage } from "@/components/list-page";
+import { LoadOlderNotice } from "@/components/load-older-notice";
 import { NoAccess, NoResults } from "@/components/states";
 import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
@@ -210,22 +211,33 @@ export function AssessmentsPage() {
 							{listQuery.error instanceof Error ? listQuery.error.message : "Could not load tests"}
 						</AlertDescription>
 					</Alert>
-				) : drafts > 0 || awaitingMarks > 0 ? (
-					<Alert>
-						<AlertDescription>
-							{[
-								drafts > 0
-									? `${drafts} ${drafts === 1 ? "draft is" : "drafts are"} not sent yet`
-									: null,
-								awaitingMarks > 0
-									? `${awaitingMarks} past ${awaitingMarks === 1 ? "one is" : "ones are"} waiting for marks`
-									: null,
-							]
-								.filter(Boolean)
-								.join(" and ")}
-							. Open one to publish it or enter marks.
-						</AlertDescription>
-					</Alert>
+				) : drafts > 0 || awaitingMarks > 0 || listQuery.hasNextPage ? (
+					<div className="flex flex-col gap-2">
+						{drafts > 0 || awaitingMarks > 0 ? (
+							<Alert>
+								<AlertDescription>
+									{[
+										drafts > 0
+											? `${drafts} ${drafts === 1 ? "draft is" : "drafts are"} not sent yet`
+											: null,
+										awaitingMarks > 0
+											? `${awaitingMarks} past ${awaitingMarks === 1 ? "one is" : "ones are"} waiting for marks`
+											: null,
+									]
+										.filter(Boolean)
+										.join(" and ")}
+									. Open one to publish it or enter marks.
+								</AlertDescription>
+							</Alert>
+						) : null}
+						{listQuery.hasNextPage ? (
+							<LoadOlderNotice
+								noun="tests"
+								loading={listQuery.isFetchingNextPage}
+								onLoad={() => void listQuery.fetchNextPage()}
+							/>
+						) : null}
+					</div>
 				) : undefined
 			}
 			toolbar={

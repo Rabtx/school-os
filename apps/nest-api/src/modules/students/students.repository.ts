@@ -1,5 +1,5 @@
 import { ConflictException, Injectable } from '@nestjs/common';
-import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 
 import { DatabaseService } from '@/database/database.service';
 import { enrollments, type StudentRecord, studentGuardians, students } from '@/database/schema';
@@ -52,6 +52,32 @@ export class StudentsRepository {
 			.orderBy(asc(students.lastName), asc(students.firstName));
 
 		return rows.map((row) => row.student);
+	}
+
+	/** Active students currently enrolled in each section, counted in one query. */
+	async countActiveStudentsBySection(tenantId: string, sectionIds: string[]) {
+		const counts = new Map<string, number>();
+		if (sectionIds.length === 0) return counts;
+		const rows = await this.database.db
+			.select({
+				sectionId: enrollments.sectionId,
+				count: sql<number>`count(distinct ${students.id})::int`,
+			})
+			.from(enrollments)
+			.innerJoin(students, eq(enrollments.studentId, students.id))
+			.where(
+				and(
+					eq(students.tenantId, tenantId),
+					isNull(students.deletedAt),
+					eq(students.status, 'active'),
+					eq(enrollments.status, 'active'),
+					isNull(enrollments.deletedAt),
+					inArray(enrollments.sectionId, sectionIds),
+				),
+			)
+			.groupBy(enrollments.sectionId);
+		for (const row of rows) counts.set(row.sectionId, row.count);
+		return counts;
 	}
 
 	async findStudentById(tenantId: string, studentId: string) {

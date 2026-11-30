@@ -16,6 +16,21 @@ test.describe("principal", () => {
 		await expect(page.getByText("No absence alerts on this day")).toBeVisible();
 	});
 
+	test("opens the paged homework and tests lists", async ({ page }) => {
+		for (const [path, title] of [
+			["/admin/homework", "Homework"],
+			["/admin/assessments", "Tests & exams"],
+		] as const) {
+			const list = page.waitForResponse(
+				(response) => /\/(homework|assessments)\?limit=100/.test(response.url()) && response.ok(),
+			);
+			await page.goto(path);
+			await list;
+			await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+			await expect(page.getByRole("button", { name: "Load older" })).toHaveCount(0);
+		}
+	});
+
 	test("sees consent and medical notes in privacy settings", async ({ page }) => {
 		await page.goto("/admin/settings/privacy");
 		await expect(page.getByRole("heading", { name: "Privacy and consent" })).toBeVisible();

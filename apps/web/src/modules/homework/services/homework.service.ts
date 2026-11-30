@@ -1,4 +1,5 @@
 import { apiClient } from "@/lib/api/client";
+import { LIST_PAGE_SIZE } from "@/lib/api/list-page";
 import type {
 	CreateHomeworkInput,
 	HomeworkAssignment,
@@ -14,14 +15,20 @@ export const homeworkService = {
 	list: (
 		accessToken: string,
 		tenantId: string,
-		params?: { sectionSubjectId?: string; status?: string; studentId?: string },
+		params?: {
+			sectionSubjectId?: string;
+			status?: string;
+			studentId?: string;
+			offset?: number;
+		},
 	) => {
-		const search = new URLSearchParams();
+		const search = new URLSearchParams({ limit: String(LIST_PAGE_SIZE) });
 		if (params?.sectionSubjectId) search.set("sectionSubjectId", params.sectionSubjectId);
 		if (params?.status) search.set("status", params.status);
 		if (params?.studentId) search.set("studentId", params.studentId);
+		if (params?.offset) search.set("offset", String(params.offset));
 		const query = search.toString();
-		return apiClient.get<{ assignments: HomeworkAssignment[] }>(
+		return apiClient.get<{ assignments: HomeworkAssignment[]; nextOffset: number | null }>(
 			`/tenants/${tenantId}/homework${query ? `?${query}` : ""}`,
 			{ accessToken },
 		);

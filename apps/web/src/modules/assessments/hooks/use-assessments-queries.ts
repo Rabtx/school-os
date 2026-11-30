@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { requireToken } from "@/lib/api/require-token";
 import { useAuth } from "@/modules/auth/context/auth-context";
 import { assessmentsQueryKeys } from "../queries/assessments-query-keys";
@@ -11,20 +11,25 @@ import type {
 	UpsertAssessmentResultsInput,
 } from "../types/assessments.types";
 
+/** Newest assessments first, one page at a time; `data` is every loaded row. */
 export function useAssessmentsListQuery(
 	tenantId: string | null,
 	filters?: { sectionSubjectId?: string; status?: string },
 	enabled = true,
 ) {
 	const { token } = useAuth();
-	return useQuery({
+	return useInfiniteQuery({
 		queryKey: assessmentsQueryKeys.list(tenantId ?? "", filters?.sectionSubjectId, filters?.status),
-		queryFn: () => {
+		queryFn: ({ pageParam }) => {
 			if (!tenantId) throw new Error("Tenant required");
-			return assessmentsService
-				.list(requireToken(token), tenantId, filters)
-				.then((response) => response.assessments);
+			return assessmentsService.list(requireToken(token), tenantId, {
+				...filters,
+				offset: pageParam,
+			});
 		},
+		initialPageParam: 0,
+		getNextPageParam: (page) => page.nextOffset ?? undefined,
+		select: (data) => data.pages.flatMap((page) => page.assessments),
 		enabled: enabled && Boolean(token && tenantId),
 	});
 }

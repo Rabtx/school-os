@@ -1,5 +1,7 @@
 import * as z from 'zod';
 
+import { pageQueryShape } from '@/common/validation/page-query.schema';
+
 const homeworkStatusSchema = z.enum(['draft', 'published', 'closed']);
 const assignModeSchema = z.enum(['whole_class', 'selected_students']);
 
@@ -78,6 +80,7 @@ export const listHomeworkQuerySchema = z
 		sectionSubjectId: z.string().uuid().optional(),
 		status: homeworkStatusSchema.optional(),
 		studentId: z.string().uuid().optional(),
+		...pageQueryShape,
 	})
 	.strict();
 
