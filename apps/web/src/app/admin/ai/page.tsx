@@ -1,9 +1,12 @@
-import { AiAssistScreen } from "@/modules/ai";
+import { Suspense } from "react";
+import { AssistantPage } from "@/modules/assistant";
 
 export default function AdminAiPage() {
 	return (
 		<div className="h-full min-h-0 overflow-hidden">
-			<AiAssistScreen />
+			<Suspense>
+				<AssistantPage />
+			</Suspense>
 		</div>
 	);
 }

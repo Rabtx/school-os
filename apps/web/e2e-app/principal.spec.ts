@@ -12,30 +12,46 @@ async function expectPagedList(page: Page, path: string, title: string) {
 	await expect(page.getByRole("button", { name: "Load older" })).toHaveCount(0);
 }
 
+// One sign-in for the file: signing in before every test runs into the login rate limit.
+test.describe.configure({ mode: "serial" });
+
 test.describe("principal", () => {
-	test.beforeEach(async ({ page }) => {
+	let page: Page;
+
+	test.beforeAll(async ({ browser }, testInfo) => {
+		page = await browser.newPage({ baseURL: testInfo.project.use.baseURL });
 		await signInAsPrincipal(page);
 	});
 
-	test("lands on the dashboard", async ({ page }) => {
+	test.afterAll(async () => {
+		await page.close();
+	});
+
+	test("lands on the dashboard", async () => {
 		await expect(page.getByRole("heading", { name: /Welcome back/ })).toBeVisible();
 	});
 
-	test("opens the alerts log for a day", async ({ page }) => {
+	test("opens the alerts log for a day", async () => {
 		await page.goto("/admin/messages/alerts");
 		await expect(page.getByRole("link", { name: "Alerts log" })).toBeVisible();
 		await expect(page.getByText("No absence alerts on this day")).toBeVisible();
 	});
 
-	test("opens the paged homework list", async ({ page }) => {
+	test("opens the paged homework list", async () => {
 		await expectPagedList(page, "/admin/homework", "Homework");
 	});
 
-	test("opens the paged tests list", async ({ page }) => {
+	test("opens the paged tests list", async () => {
 		await expectPagedList(page, "/admin/assessments", "Tests & exams");
 	});
 
-	test("sees consent and medical notes in privacy settings", async ({ page }) => {
+	test("opens Ask School OS, which says plainly when no AI key is set", async () => {
+		await page.goto("/admin/ai");
+		await expect(page.getByRole("heading", { name: "Ask School OS" })).toBeVisible();
+		await expect(page.getByText("The assistant is not set up yet.")).toBeVisible();
+	});
+
+	test("sees consent and medical notes in privacy settings", async () => {
 		await page.goto("/admin/settings/privacy");
 		await expect(page.getByRole("heading", { name: "Privacy and consent" })).toBeVisible();
 		await expect(page.getByText(/guardians opted in/)).toBeVisible();
@@ -43,7 +59,7 @@ test.describe("principal", () => {
 		await expect(page.getByRole("switch", { name: "Log every time" })).toBeDisabled();
 	});
 
-	test("posts an urgent banner that shows on every screen until hidden", async ({ page }) => {
+	test("posts an urgent banner that shows on every screen until hidden", async () => {
 		await page.goto("/admin/notices");
 		await page.getByRole("button", { name: "New notice" }).click();
 		await page.getByRole("button", { name: "Everyone" }).click();

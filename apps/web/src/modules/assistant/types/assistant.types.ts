@@ -1,0 +1,77 @@
+/** Mirrors `AssistantBlock` in the API: answers are drawn from these, never from model text. */
+export type AssistantTone = "good" | "warn" | "bad";
+
+export type ProposalStatus = "proposed" | "done" | "cancelled" | "expired" | "failed";
+
+export type AssistantBlock =
+	| {
+			type: "stats";
+			items: Array<{ label: string; value: string; hint?: string; tone?: AssistantTone }>;
+	  }
+	| { type: "facts"; title: string; rows: Array<{ label: string; value: string; href?: string }> }
+	| {
+			type: "table";
+			title: string;
+			columns: string[];
+			rows: Array<{ cells: string[]; href?: string }>;
+			total?: number;
+	  }
+	| { type: "links"; items: Array<{ label: string; href: string }> }
+	| {
+			type: "proposal";
+			actionId: string;
+			title: string;
+			facts: Array<{ label: string; value: string }>;
+			confirmLabel: string;
+			status: ProposalStatus;
+			href?: string;
+	  }
+	| {
+			type: "choices";
+			title: string;
+			options: Array<{ label: string; detail: string; prompt: string; likely?: boolean }>;
+	  };
+
+export type AssistantTurn = {
+	id: string;
+	question: string;
+	answer: string;
+	blocks: AssistantBlock[];
+	status: "answered" | "refused" | "failed";
+	createdAt: string;
+};
+
+export type AssistantStatus = {
+	ok: boolean;
+	reason: "not_configured" | "turned_off" | null;
+	model?: string;
+	tools: string[];
+};
+
+export type AssistantConversationSummary = { id: string; title: string; updatedAt: string };
+
+/** Where the person is, sent with each question so answers fit the screen. */
+export type AssistantPageContext = {
+	path: string;
+	title?: string;
+	studentId?: string;
+	sectionId?: string;
+};
+
+export type AskInput = {
+	question: string;
+	conversationId?: string;
+	page?: AssistantPageContext | null;
+};
+
+export type AskResult = {
+	conversation: { id: string; title: string };
+	turn: AssistantTurn;
+};
+
+export type ActionResult = {
+	actionId: string;
+	status: ProposalStatus;
+	summary?: string;
+	href?: string;
+};

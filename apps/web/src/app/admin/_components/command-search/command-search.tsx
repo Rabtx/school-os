@@ -4,7 +4,7 @@ import { Search01Icon } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Dialog, DialogContent, DialogTitle } from "@school-os/ui/components/dialog";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
 	createContext,
 	type ReactNode,
@@ -16,7 +16,18 @@ import {
 	useState,
 } from "react";
 import { Avatar } from "@rabtx/ui/avatar";
+import { buttonClass } from "@rabtx/ui/button/styles";
+import { ApiError } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
+import {
+	AiBadge,
+	AssistantBlocks,
+	type AssistantTurn,
+	pageContext,
+	pageHelp,
+	useAskAssistantMutation,
+	useAssistantStatusQuery,
+} from "@/modules/assistant";
 import { resolveNavigationIcon, useAdminNavigationQuery } from "@/modules/navigation";
 import { useStudentsQuery } from "@/modules/students";
 import { PermissionCodes, usePermissions, useTenantContext } from "@/modules/tenants";
@@ -48,8 +59,8 @@ function matches(text: string, query: string): boolean {
 
 /**
  * Figma "Command search" (`209:105359`): ⌘K (Ctrl+K) from anywhere in admin opens one box that
- * goes to pages, classes and students. Arrow keys move, Enter opens, Escape closes. Asking School
- * OS a question here arrives with the AI layer.
+ * goes to pages, classes and students. Arrow keys move, Enter opens, Escape closes, and Tab asks
+ * School OS the question typed, about the page you are on.
  */
 export function CommandSearchProvider({ children }: { children: ReactNode }) {
 	const [open, setOpen] = useState(false);
@@ -93,6 +104,7 @@ function CommandSearchPanel({
 	inputRef: React.RefObject<HTMLInputElement | null>;
 }) {
 	const router = useRouter();
+	const pathname = usePathname();
 	const { activeTenant, activeCampus, campuses } = useTenantContext();
 	const { can } = usePermissions();
 	const tenantId = activeTenant?.id ?? null;
@@ -100,6 +112,33 @@ function CommandSearchPanel({
 	const [query, setQuery] = useState("");
 	const [activeIndex, setActiveIndex] = useState(0);
 	const listRef = useRef<HTMLDivElement>(null);
+
+	const assistantStatus = useAssistantStatusQuery(tenantId);
+	const askAssistant = useAskAssistantMutation(tenantId);
+	const [answer, setAnswer] = useState<{
+		question: string;
+		conversationId: string;
+		turn: AssistantTurn;
+	} | null>(null);
+	const [askError, setAskError] = useState<string | null>(null);
+	const canAsk = assistantStatus.data?.ok === true;
+
+	const ask = (question: string) => {
+		const text = question.trim();
+		if (!text || !canAsk || askAssistant.isPending) return;
+		setAskError(null);
+		askAssistant.mutate(
+			{ question: text, page: pageContext(pathname, new URLSearchParams(window.location.search)) },
+			{
+				onSuccess: (result) =>
+					setAnswer({ question: text, conversationId: result.conversation.id, turn: result.turn }),
+				onError: (error) =>
+					setAskError(
+						error instanceof ApiError ? error.message : "School OS could not answer just now.",
+					),
+			},
+		);
+	};
 
 	const navigationQuery = useAdminNavigationQuery(tenantId);
 	const studentsQuery = useStudentsQuery(tenantId, campusId, can(PermissionCodes.STUDENTS_READ));
@@ -193,20 +232,96 @@ function CommandSearchPanel({
 							setActiveIndex(Math.max(index - 1, 0));
 						} else if (event.key === "Enter") {
 							event.preventDefault();
-							go(results[index]);
+							if (results.length === 0 && canAsk) ask(query);
+							else go(results[index]);
+						} else if (event.key === "Tab" && !event.shiftKey && canAsk && query.trim()) {
+							event.preventDefault();
+							ask(query);
 						}
 					}}
 					role="combobox"
 					aria-expanded
 					aria-controls="command-search-results"
 					aria-activedescendant={results[index] ? `command-${results[index].id}` : undefined}
-					placeholder="Search pages, classes and students"
+					placeholder={
+						canAsk ? "Search, or ask School OS a question" : "Search pages, classes and students"
+					}
 					className="h-12 min-w-0 flex-1 bg-transparent text-[15px] text-dashboard-text-primary outline-none placeholder:text-dashboard-text-dim"
 				/>
 				<kbd className="rounded-[4px] border border-dashboard-border-strong px-1.5 text-[11px] text-dashboard-text-dim">
 					esc
 				</kbd>
 			</div>
+
+			{canAsk && !query.trim() && !answer && !askAssistant.isPending ? (
+				<div className="flex flex-wrap items-center gap-2 border-dashboard-border border-b px-4 py-2.5">
+					<AiBadge />
+					{pageHelp(pathname).prompts.map((prompt) => (
+						<button
+							key={prompt}
+							type="button"
+							onClick={() => {
+								setQuery(prompt);
+								ask(prompt);
+							}}
+							className="rounded-[6px] border border-dashboard-border-strong px-2 py-1 text-[12px] text-dashboard-text-secondary hover:bg-dashboard-hover hover:text-dashboard-text-primary"
+						>
+							{prompt}
+						</button>
+					))}
+				</div>
+			) : null}
+
+			{askAssistant.isPending || answer || askError ? (
+				<div
+					aria-live="polite"
+					className="max-h-[min(360px,45vh)] overflow-y-auto border-[color-mix(in_srgb,var(--rx-accent)_45%,transparent)] border-b bg-[var(--rx-accent-subtle)] px-4 py-3"
+				>
+					{askAssistant.isPending ? (
+						<p
+							role="status"
+							className="flex items-center gap-3 text-[14px] text-dashboard-text-secondary"
+						>
+							<AiBadge />
+							<span className="animate-pulse motion-reduce:animate-none">Looking into it…</span>
+						</p>
+					) : askError ? (
+						<p
+							role="alert"
+							className="flex items-center gap-3 text-[14px] text-dashboard-text-secondary"
+						>
+							<AiBadge />
+							{askError}
+						</p>
+					) : answer ? (
+						<div className="flex flex-col gap-3">
+							<p className="flex items-start gap-3 whitespace-pre-line text-[14px]/5 text-dashboard-text-primary">
+								<AiBadge className="mt-px" />
+								<span className="min-w-0">{answer.turn.answer}</span>
+							</p>
+							<AssistantBlocks
+								blocks={answer.turn.blocks}
+								tenantId={tenantId}
+								onAsk={(question) => {
+									setQuery(question);
+									ask(question);
+								}}
+							/>
+							<a
+								href={`/admin/ai?c=${answer.conversationId}`}
+								onClick={(event) => {
+									event.preventDefault();
+									onClose();
+									router.push(`/admin/ai?c=${answer.conversationId}`);
+								}}
+								className={cn(buttonClass({ variant: "ghost", size: "md" }), "self-start")}
+							>
+								Continue in Ask School OS
+							</a>
+						</div>
+					) : null}
+				</div>
+			) : null}
 
 			<div
 				ref={listRef}
@@ -215,9 +330,14 @@ function CommandSearchPanel({
 				aria-label="Results"
 				className="max-h-[min(420px,60vh)] overflow-y-auto p-2"
 			>
-				{results.length === 0 ? (
+				{results.length === 0 && (answer || askAssistant.isPending) ? null : results.length ===
+				  0 ? (
 					<p className="px-3 py-8 text-center text-[13px] text-dashboard-text-dim">
-						{searchingStudents ? "Searching…" : `Nothing matches "${query.trim()}".`}
+						{searchingStudents
+							? "Searching…"
+							: canAsk
+								? `Nothing matches "${query.trim()}". Press Enter to ask School OS.`
+								: `Nothing matches "${query.trim()}".`}
 					</p>
 				) : (
 					groups.map((group) => {
@@ -272,6 +392,7 @@ function CommandSearchPanel({
 			<footer className="flex flex-wrap gap-x-4 gap-y-1 border-dashboard-border border-t px-4 py-2.5 text-[12px] text-dashboard-text-dim">
 				<span>↑↓ to move</span>
 				<span>Enter to open</span>
+				{canAsk ? <span>Tab to ask School OS</span> : null}
 				<span>Esc to close</span>
 			</footer>
 		</>
