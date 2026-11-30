@@ -4,14 +4,17 @@ import {
 	Delete,
 	Get,
 	HttpCode,
+	HttpException,
 	HttpStatus,
 	Param,
 	ParseUUIDPipe,
 	Post,
+	Res,
 	UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
+import type { Response } from 'express';
 
 import { ZodValidationPipe } from '@/common/pipes/zod-validation.pipe';
 import { JwtAuthGuard } from '@/modules/auth/jwt-auth.guard';
@@ -25,7 +28,7 @@ import {
 	askAssistantSchema,
 } from './ai.dto';
 import { AiService } from './ai.service';
-import { AssistantService } from './assistant/assistant.service';
+import { type AssistantStreamEvent, AssistantService } from './assistant/assistant.service';
 
 @ApiTags('AI')
 @ApiBearerAuth()
@@ -58,6 +61,54 @@ export class AiController {
 		@Body(new ZodValidationPipe(askAssistantSchema)) body: AskAssistantDto,
 	) {
 		return this.assistant.ask(tenant.userId, tenant.tenantId, body);
+	}
+
+	@Post('ask/stream')
+	@Throttle({ default: { limit: 20, ttl: 60_000 } })
+	@ApiOperation({
+		summary: 'Ask the assistant; the answer arrives word by word as server-sent events',
+	})
+	async askStream(
+		@CurrentTenant() tenant: TenantContext,
+		@Body(new ZodValidationPipe(askAssistantSchema)) body: AskAssistantDto,
+		@Res() response: Response,
+	) {
+		// Headers wait for the first event, so checks that fail first (AI off, daily limit) still
+		// come back as ordinary error responses.
+		let started = false;
+		const send = (event: AssistantStreamEvent) => {
+			if (!started) {
+				started = true;
+				response.status(200);
+				response.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+				response.setHeader('Cache-Control', 'no-cache, no-transform');
+				response.setHeader('X-Accel-Buffering', 'no');
+				response.flushHeaders();
+			}
+			response.write(`data: ${JSON.stringify(event)}\n\n`);
+		};
+		try {
+			const result = await this.assistant.ask(
+				tenant.userId,
+				tenant.tenantId,
+				body,
+				new Date(),
+				send,
+			);
+			send({ type: 'turn', ...result });
+		} catch (error) {
+			if (!started) throw error;
+			const failure = error instanceof HttpException ? error.getResponse() : null;
+			send({
+				type: 'error',
+				code:
+					typeof failure === 'object' && failure && 'code' in failure
+						? String(failure.code)
+						: 'AI_UNAVAILABLE',
+				message: 'The assistant could not finish that answer. Try again.',
+			});
+		}
+		response.end();
 	}
 
 	@Get('conversations')

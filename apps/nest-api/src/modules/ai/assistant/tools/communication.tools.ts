@@ -35,6 +35,7 @@ export class CommunicationTools {
 	private listNotices() {
 		return readTool({
 			name: 'list_notices',
+			status: 'Checking notices…',
 			audience: 'staff',
 			description:
 				'Notices that were sent, are scheduled, or are drafts, with how many families read them.',
@@ -124,6 +125,7 @@ export class CommunicationTools {
 			.strict();
 		return writeTool({
 			name: 'draft_notice',
+			status: 'Drafting the notice…',
 			audience: 'staff',
 			description:
 				'Propose a notice. The person sees it and confirms; then it is saved as a draft they can send from Notices. Write it in plain words a parent understands.',
@@ -179,6 +181,7 @@ export class CommunicationTools {
 		};
 		return writeTool({
 			name: 'message_family',
+			status: 'Writing the message…',
 			audience: 'staff',
 			description:
 				"Propose a message to one of a student's guardians. The person reads it and confirms before it is sent on the app, WhatsApp or SMS.",

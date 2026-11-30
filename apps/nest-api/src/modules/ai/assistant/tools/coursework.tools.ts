@@ -23,6 +23,7 @@ export class CourseworkTools {
 	private listHomework() {
 		return readTool({
 			name: 'list_homework',
+			status: 'Checking homework…',
 			audience: 'staff',
 			description:
 				'Recent homework, newest due date first, with how many students handed it in. Teachers see their own classes.',
@@ -74,6 +75,7 @@ export class CourseworkTools {
 	private listTests() {
 		return readTool({
 			name: 'list_tests',
+			status: 'Checking tests…',
 			audience: 'staff',
 			description:
 				'Recent tests, quizzes and exams, newest first, with how many are marked and the class average.',

@@ -31,6 +31,60 @@ import { CLAUDE_CLIENT } from '@/modules/ai/claude.client';
 
 type Sent = { body: Record<string, unknown>; headers: Headers };
 
+/** The same reply as the API streams it: start, each block in pieces, stop. */
+function asEventStream(reply: Record<string, unknown>): string {
+	const events: Array<Record<string, unknown>> = [];
+	const {
+		content,
+		stop_reason: stopReason,
+		usage,
+		...rest
+	} = reply as {
+		content: Array<Record<string, unknown>>;
+		stop_reason: string;
+		usage: Record<string, number>;
+	};
+	events.push({
+		type: 'message_start',
+		message: { ...rest, content: [], stop_reason: null, usage: { ...usage, output_tokens: 1 } },
+	});
+	content.forEach((block, index) => {
+		if (block.type === 'text') {
+			events.push({
+				type: 'content_block_start',
+				index,
+				content_block: { type: 'text', text: '' },
+			});
+			for (const piece of String(block.text).match(/.{1,12}/gs) ?? []) {
+				events.push({
+					type: 'content_block_delta',
+					index,
+					delta: { type: 'text_delta', text: piece },
+				});
+			}
+		} else {
+			events.push({
+				type: 'content_block_start',
+				index,
+				content_block: { ...block, input: {} },
+			});
+			events.push({
+				type: 'content_block_delta',
+				index,
+				delta: { type: 'input_json_delta', partial_json: JSON.stringify(block.input) },
+			});
+		}
+		events.push({ type: 'content_block_stop', index });
+	});
+	events.push({
+		type: 'message_delta',
+		delta: { stop_reason: stopReason, stop_sequence: null },
+		usage: { output_tokens: usage.output_tokens },
+	});
+	events.push({ type: 'message_stop' });
+	return events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join('');
+}
+
 /** A Claude client that replays scripted replies and keeps every request it was sent. */
 function scriptedClaude() {
 	const replies: Array<Record<string, unknown>> = [];
@@ -45,6 +99,12 @@ function scriptedClaude() {
 			});
 			const reply = replies.shift();
 			if (!reply) throw new Error('No scripted reply left');
+			if (sent.at(-1)?.body.stream === true) {
+				return new Response(asEventStream(reply), {
+					status: 200,
+					headers: { 'content-type': 'text/event-stream', 'request-id': `req_${sent.length}` },
+				});
+			}
 			return new Response(JSON.stringify(reply), {
 				status: 200,
 				headers: { 'content-type': 'application/json', 'request-id': `req_${sent.length}` },
@@ -77,6 +137,14 @@ function scriptedClaude() {
 				'tool_use',
 			),
 		answer: (text: string) => message([{ type: 'text', text }], 'end_turn'),
+		textThenTool: (text: string, name: string, input: unknown) =>
+			message(
+				[
+					{ type: 'text', text },
+					{ type: 'tool_use', id: `toolu_${randomUUID().slice(0, 8)}`, name, input },
+				],
+				'tool_use',
+			),
 		refuse: () => message([], 'refusal'),
 	};
 }
@@ -393,6 +461,36 @@ describe('AI assistant (e2e, scripted model)', () => {
 		expect(JSON.stringify(claude.sent.at(-1)!.body.messages)).toContain(
 			'No class called 9-Z. Classes: 7-B',
 		);
+	});
+
+	it('streams the answer word by word, saying what it checks and clearing text before tools', async () => {
+		// Text before a tool call is thinking aloud; the screen clears it when the tool starts.
+		claude.textThenTool('Let me look.', 'find_students', { query: 'saad' });
+		claude.answer('Saad Javed is in 7-B.');
+		const events: Array<{ type: string; text?: string; delta?: string }> = [];
+		claude.sent.length = 0;
+		const result = await assistant.ask(
+			userIds.principal!,
+			tenantId,
+			{ question: 'Which class is Saad in?' },
+			new Date(),
+			(event) => events.push(event as { type: string }),
+		);
+		expect(claude.sent.every((request) => request.body.stream === true)).toBe(true);
+		const tools = (claude.sent[0]!.body.tools as Array<{ eager_input_streaming?: boolean }>) ?? [];
+		expect(tools.every((tool) => tool.eager_input_streaming === true)).toBe(true);
+		expect(events.filter((event) => event.type === 'status').map((event) => event.text)).toEqual([
+			'Finding students…',
+		]);
+		const lastReset = events.map((event) => event.type).lastIndexOf('reset');
+		const finalText = events
+			.slice(lastReset + 1)
+			.filter((event) => event.type === 'text')
+			.map((event) => event.delta)
+			.join('');
+		expect(finalText).toBe('Saad Javed is in 7-B.');
+		expect(result.turn.answer).toBe('Saad Javed is in 7-B.');
+		expect(result.turn.blocks[0]).toMatchObject({ type: 'table' });
 	});
 
 	it('stays off when the school turns it off, and lets a proposal be cancelled', async () => {

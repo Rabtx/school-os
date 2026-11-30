@@ -42,6 +42,7 @@ export class StudentsTools {
 	private findStudents() {
 		return readTool({
 			name: 'find_students',
+			status: 'Finding students…',
 			audience: 'staff',
 			description:
 				"Find students by name, student code or class (e.g. '7-B'). Returns their ids for other tools. When several students match a name, show them and ask which one is meant.",
@@ -110,6 +111,7 @@ export class StudentsTools {
 	private studentRecord() {
 		return readTool({
 			name: 'student_record',
+			status: 'Opening the record…',
 			audience: 'staff',
 			description:
 				"One student's record: class, guardians and their phones, and recent attendance. Needs the student's id from find_students. Medical notes are never included.",

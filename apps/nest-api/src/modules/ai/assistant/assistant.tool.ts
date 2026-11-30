@@ -33,6 +33,8 @@ type ToolBase<Input extends z.ZodObject> = {
 	description: string;
 	input: Input;
 	audience: ToolAudience;
+	/** What the screen says while the tool runs, e.g. "Checking attendance…". */
+	status?: string;
 };
 
 /** Reads run straight away. */

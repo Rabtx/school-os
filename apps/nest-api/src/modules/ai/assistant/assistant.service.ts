@@ -45,6 +45,18 @@ const ROLE_LABEL: Partial<Record<MembershipRecord['role'], string>> = {
 	teacher: 'teacher',
 };
 
+/** What the streaming route sends, one server-sent event each. */
+export type AssistantStreamEvent =
+	| { type: 'status'; text: string }
+	| { type: 'text'; delta: string }
+	| { type: 'reset' }
+	| {
+			type: 'turn';
+			conversation: { id: string; title: string };
+			turn: AssistantTurnView;
+	  }
+	| { type: 'error'; code: string; message: string };
+
 export type AssistantTurnView = {
 	id: string;
 	question: string;
@@ -96,6 +108,7 @@ export class AssistantService {
 		tenantId: string,
 		input: { question: string; conversationId?: string; page?: PageContext | null },
 		now = new Date(),
+		emit?: (event: AssistantStreamEvent) => void,
 	) {
 		const claude = this.requireClaude();
 		const { context: base, membership } = await this.resolve(userId, tenantId);
@@ -154,39 +167,61 @@ export class AssistantService {
 
 		const blocks: AssistantBlock[] = [];
 		const toolsUsed: string[] = [];
-		const runner = claude.beta.messages.toolRunner({
+		const params = {
 			model: this.config.ai.model,
 			max_tokens: 16000,
 			max_iterations: MAX_ITERATIONS,
-			thread: false,
+			thread: false as const,
 			betas: [FALLBACK_BETA],
-			fallbacks: 'default',
+			fallbacks: 'default' as const,
 			output_config: { effort: this.config.ai.effort },
 			system: [
-				{ type: 'text', text: ASSISTANT_SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } },
+				{
+					type: 'text' as const,
+					text: ASSISTANT_SYSTEM_PROMPT,
+					cache_control: { type: 'ephemeral' as const },
+				},
 			],
 			tools: this.registry
 				.forContext(context)
-				.map((tool) => this.runnable(tool, context, blocks, toolsUsed)),
+				.map((tool) => this.runnable(tool, context, blocks, toolsUsed, emit)),
 			messages: [...history, question],
-		});
+		};
 
 		let final: BetaMessage | null = null;
+		let sent: BetaMessageParam[] = [];
 		let inputTokens = 0;
 		let outputTokens = 0;
+		const count = (message: BetaMessage) => {
+			final = message;
+			inputTokens +=
+				message.usage.input_tokens +
+				(message.usage.cache_read_input_tokens ?? 0) +
+				(message.usage.cache_creation_input_tokens ?? 0);
+			outputTokens += message.usage.output_tokens;
+		};
 		try {
-			for await (const message of runner) {
-				final = message;
-				inputTokens +=
-					message.usage.input_tokens +
-					(message.usage.cache_read_input_tokens ?? 0) +
-					(message.usage.cache_creation_input_tokens ?? 0);
-				outputTokens += message.usage.output_tokens;
+			if (emit) {
+				// Word by word: each model reply streams; text before a tool call is thinking aloud,
+				// so the screen clears it when the tool starts.
+				const runner = claude.beta.messages.toolRunner({ ...params, stream: true });
+				for await (const stream of runner) {
+					stream.on('text', (delta) => emit({ type: 'text', delta }));
+					const message = await stream.finalMessage();
+					count(message);
+					if (message.stop_reason === 'tool_use') emit({ type: 'reset' });
+				}
+				sent = runner.params.messages;
+			} else {
+				const runner = claude.beta.messages.toolRunner(params);
+				for await (const message of runner) count(message);
+				sent = runner.params.messages;
 			}
 		} catch (error) {
 			throw this.unavailable(error);
 		}
 		if (!final) throw this.unavailable(new Error('The model returned no message'));
+		final = final as BetaMessage;
 
 		const refused = final.stop_reason === 'refusal';
 		const text = final.content
@@ -200,7 +235,7 @@ export class AssistantService {
 		if (answer.length > MAX_ANSWER_CHARS) answer = `${answer.slice(0, MAX_ANSWER_CHARS)}…`;
 
 		// Exactly what was exchanged this turn, so the next turn replays it unchanged.
-		const transcript: BetaMessageParam[] = runner.params.messages.slice(history.length);
+		const transcript: BetaMessageParam[] = sent.slice(history.length);
 		if (transcript.at(-1)?.role !== 'assistant') {
 			transcript.push({ role: 'assistant', content: final.content });
 		}
@@ -330,13 +365,17 @@ export class AssistantService {
 		context: AssistantContext,
 		blocks: AssistantBlock[],
 		toolsUsed: string[],
+		emit?: (event: AssistantStreamEvent) => void,
 	): RunnableTool {
 		return betaZodTool({
 			name: tool.name,
 			description: tool.description,
 			inputSchema: tool.input,
+			// Streaming tool input arrives as it is written; the Zod schema still checks it before `run`.
+			...(emit ? { eager_input_streaming: true } : {}),
 			run: async (input) => {
 				toolsUsed.push(tool.name);
+				emit?.({ type: 'status', text: tool.status ?? 'Looking into it…' });
 				try {
 					if (tool.kind === 'read') {
 						const output = await tool.run(context, input);
