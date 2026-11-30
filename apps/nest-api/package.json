@@ -23,7 +23,8 @@
 		"test:e2e": "vitest run --config vitest.e2e.config.mts",
 		"test:integration": "vitest run --config vitest.integration.config.mts",
 		"db:seed": "bun src/database/seed/seed.ts",
-		"db:seed-demo-logins": "bun src/database/seed/seed-demo-logins.ts"
+		"db:seed-demo-logins": "bun src/database/seed/seed-demo-logins.ts",
+		"ai:eval": "bun src/modules/ai/evals/run-evals.ts"
 	},
 	"dependencies": {
 		"@anthropic-ai/sdk": "^1.14.0",

@@ -1,5 +1,6 @@
 export * from './academic-years.schema';
 export * from './ai-assistant.schema';
+export * from './school-documents.schema';
 export * from './approval-requests.schema';
 export * from './assessment-recipients.schema';
 export * from './assessments.schema';

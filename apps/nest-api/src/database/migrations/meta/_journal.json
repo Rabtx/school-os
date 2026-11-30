@@ -302,6 +302,13 @@
 			"when": 1787540000000,
 			"tag": "0042_ai_assistant",
 			"breakpoints": true
+		},
+		{
+			"idx": 45,
+			"version": "7",
+			"when": 1787550000000,
+			"tag": "0043_ai_documents_controls",
+			"breakpoints": true
 		}
 	]
 }

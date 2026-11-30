@@ -85,9 +85,15 @@ export class AssistantService {
 	) {}
 
 	async status(userId: string, tenantId: string) {
-		const { context } = await this.resolve(userId, tenantId);
+		const { context, membership } = await this.resolve(userId, tenantId);
 		const school = await this.repository.findSchool(tenantId);
-		const reason = !this.claude ? 'not_configured' : !school.aiEnabled ? 'turned_off' : null;
+		const reason = !this.claude
+			? 'not_configured'
+			: !school.aiEnabled
+				? 'turned_off'
+				: !membership.aiEnabled
+					? 'turned_off_for_you'
+					: null;
 		return {
 			ok: reason === null,
 			reason,
@@ -119,11 +125,17 @@ export class AssistantService {
 				message: 'Your school has turned the assistant off.',
 			});
 		}
+		if (!membership.aiEnabled) {
+			throw new ForbiddenException({
+				code: 'AI_TURNED_OFF_FOR_YOU',
+				message: 'Your school has turned the assistant off for your account.',
+			});
+		}
 		const used = await this.repository.countTurnsSince(
 			membership.id,
 			new Date(now.getTime() - DAY_MS),
 		);
-		if (used >= this.config.ai.dailyTurnsPerPerson) {
+		if (used >= (school.dailyLimit ?? this.config.ai.dailyTurnsPerPerson)) {
 			throw new HttpException(
 				{
 					code: 'AI_DAILY_LIMIT',
@@ -338,8 +350,9 @@ export class AssistantService {
 			conversationId: action.conversationId ?? '',
 		};
 		try {
-			const result = await tool.execute(context, tool.input.parse(action.input));
+			const { example, ...result } = await tool.execute(context, tool.input.parse(action.input));
 			await this.repository.finishAction(action.id, 'done', { result });
+			if (example) await this.repository.saveExample(tenantId, example);
 			return { actionId: action.id, status: 'done' as const, ...result };
 		} catch (error) {
 			const message =

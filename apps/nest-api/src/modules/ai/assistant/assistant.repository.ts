@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { and, asc, count, desc, eq, gte, inArray, isNull, lt } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, inArray, isNull, lt, sql } from 'drizzle-orm';
 
 import { DatabaseService } from '@/database/database.service';
 import {
@@ -7,7 +7,9 @@ import {
 	type AiTurnStatus,
 	aiActions,
 	aiConversations,
+	aiExamples,
 	aiTurns,
+	notices,
 	tenantSettings,
 	tenants,
 } from '@/database/schema';
@@ -18,12 +20,20 @@ export class AssistantRepository {
 
 	async findSchool(tenantId: string) {
 		const [row] = await this.database.db
-			.select({ name: tenants.name, aiEnabled: tenantSettings.aiEnabled })
+			.select({
+				name: tenants.name,
+				aiEnabled: tenantSettings.aiEnabled,
+				dailyLimit: tenantSettings.aiDailyLimit,
+			})
 			.from(tenants)
 			.leftJoin(tenantSettings, eq(tenantSettings.tenantId, tenants.id))
 			.where(eq(tenants.id, tenantId))
 			.limit(1);
-		return { name: row?.name ?? 'the school', aiEnabled: row?.aiEnabled ?? true };
+		return {
+			name: row?.name ?? 'the school',
+			aiEnabled: row?.aiEnabled ?? true,
+			dailyLimit: row?.dailyLimit ?? null,
+		};
 	}
 
 	async countTurnsSince(membershipId: string, since: Date) {
@@ -195,5 +205,37 @@ export class AssistantRepository {
 			.from(aiTurns)
 			.where(eq(aiTurns.conversationId, conversationId))
 			.orderBy(asc(aiTurns.createdAt));
+	}
+
+	async saveExample(tenantId: string, example: { kind: string; refId: string; draft: string }) {
+		await this.database.db.insert(aiExamples).values({ tenantId, ...example });
+	}
+
+	/** The school's latest sent notices, as examples of how it writes. */
+	async recentSentNotices(tenantId: string, limit = 3) {
+		return this.database.db
+			.select({ title: notices.title, body: notices.body })
+			.from(notices)
+			.where(and(eq(notices.tenantId, tenantId), eq(notices.status, 'sent')))
+			.orderBy(desc(notices.sentAt))
+			.limit(limit);
+	}
+
+	/** Drafts the assistant wrote that staff changed before sending: what to do differently. */
+	async correctedDrafts(tenantId: string, limit = 3) {
+		return this.database.db
+			.select({ draft: aiExamples.draft, title: notices.title, body: notices.body })
+			.from(aiExamples)
+			.innerJoin(notices, eq(notices.id, aiExamples.refId))
+			.where(
+				and(
+					eq(aiExamples.tenantId, tenantId),
+					eq(aiExamples.kind, 'notice'),
+					eq(notices.status, 'sent'),
+					sql`${aiExamples.draft} <> ${notices.title} || E'\n\n' || ${notices.body}`,
+				),
+			)
+			.orderBy(desc(aiExamples.createdAt))
+			.limit(limit);
 	}
 }

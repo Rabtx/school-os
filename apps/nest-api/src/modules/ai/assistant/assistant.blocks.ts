@@ -35,6 +35,11 @@ export type AssistantBlock =
 			href?: string;
 	  }
 	| {
+			/** Passages from the school's documents that the answer cites as [1], [2]. */
+			type: 'sources';
+			items: Array<{ cite: number; title: string; section?: string; excerpt: string }>;
+	  }
+	| {
 			/** "AI is not sure": the person picks, and the pick is sent back as their next question. */
 			type: 'choices';
 			title: string;

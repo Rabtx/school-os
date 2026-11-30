@@ -9,6 +9,7 @@ import {
 	Param,
 	ParseUUIDPipe,
 	Post,
+	Put,
 	Res,
 	UseGuards,
 } from '@nestjs/common';
@@ -28,6 +29,18 @@ import {
 	askAssistantSchema,
 } from './ai.dto';
 import { AiService } from './ai.service';
+import {
+	AiSettingsService,
+	type UpdateAiMemberInput,
+	type UpdateAiSettingsInput,
+	updateAiMemberSchema,
+	updateAiSettingsSchema,
+} from './assistant/ai-settings.service';
+import {
+	type CreateDocumentInput,
+	createDocumentSchema,
+	DocumentsService,
+} from './documents/documents.service';
 import { type AssistantStreamEvent, AssistantService } from './assistant/assistant.service';
 
 @ApiTags('AI')
@@ -38,6 +51,8 @@ export class AiController {
 	constructor(
 		private readonly ai: AiService,
 		private readonly assistant: AssistantService,
+		private readonly documents: DocumentsService,
+		private readonly settings: AiSettingsService,
 	) {}
 
 	@Get('status')
@@ -154,6 +169,56 @@ export class AiController {
 		@Param('actionId', ParseUUIDPipe) actionId: string,
 	) {
 		return this.assistant.cancelAction(tenant.userId, tenant.tenantId, actionId);
+	}
+
+	@Get('settings')
+	@ApiOperation({ summary: 'Assistant settings for the school and each staff member (leadership)' })
+	getSettings(@CurrentTenant() tenant: TenantContext) {
+		return this.settings.get(tenant.userId, tenant.tenantId);
+	}
+
+	@Put('settings')
+	@ApiOperation({ summary: 'Turn the assistant on or off for the school, or set its daily limit' })
+	updateSettings(
+		@CurrentTenant() tenant: TenantContext,
+		@Body(new ZodValidationPipe(updateAiSettingsSchema)) body: UpdateAiSettingsInput,
+	) {
+		return this.settings.update(tenant.userId, tenant.tenantId, body);
+	}
+
+	@Put('settings/members/:membershipId')
+	@ApiOperation({ summary: 'Turn the assistant on or off for one staff member' })
+	updateMember(
+		@CurrentTenant() tenant: TenantContext,
+		@Param('membershipId', ParseUUIDPipe) membershipId: string,
+		@Body(new ZodValidationPipe(updateAiMemberSchema)) body: UpdateAiMemberInput,
+	) {
+		return this.settings.updateMember(tenant.userId, tenant.tenantId, membershipId, body);
+	}
+
+	@Get('documents')
+	@ApiOperation({ summary: "The school's documents the assistant can quote" })
+	listDocuments(@CurrentTenant() tenant: TenantContext) {
+		return this.documents.list(tenant.userId, tenant.tenantId);
+	}
+
+	@Post('documents')
+	@ApiOperation({ summary: 'Add a school document (leadership)' })
+	addDocument(
+		@CurrentTenant() tenant: TenantContext,
+		@Body(new ZodValidationPipe(createDocumentSchema)) body: CreateDocumentInput,
+	) {
+		return this.documents.create(tenant.userId, tenant.tenantId, body);
+	}
+
+	@Delete('documents/:documentId')
+	@HttpCode(HttpStatus.NO_CONTENT)
+	@ApiOperation({ summary: 'Remove a school document (leadership)' })
+	async removeDocument(
+		@CurrentTenant() tenant: TenantContext,
+		@Param('documentId', ParseUUIDPipe) documentId: string,
+	) {
+		await this.documents.remove(tenant.userId, tenant.tenantId, documentId);
 	}
 
 	@Post('academics/draft')

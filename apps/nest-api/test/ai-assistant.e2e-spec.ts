@@ -2,6 +2,7 @@ import 'dotenv/config';
 
 import { randomUUID } from 'node:crypto';
 import Anthropic from '@anthropic-ai/sdk';
+import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -19,6 +20,7 @@ import {
 	guardians,
 	memberships,
 	messages,
+	notices,
 	sections,
 	studentGuardians,
 	students,
@@ -28,6 +30,8 @@ import {
 } from '@/database/schema';
 import { AssistantService } from '@/modules/ai/assistant/assistant.service';
 import { CLAUDE_CLIENT } from '@/modules/ai/claude.client';
+import { AiSettingsService } from '@/modules/ai/assistant/ai-settings.service';
+import { DocumentsService } from '@/modules/ai/documents/documents.service';
 
 type Sent = { body: Record<string, unknown>; headers: Headers };
 
@@ -154,6 +158,7 @@ describe('AI assistant (e2e, scripted model)', () => {
 	let database: DatabaseService;
 	let assistant: AssistantService;
 	let close: () => Promise<void>;
+	let app: INestApplication;
 	const emails: string[] = [];
 	const userIds: Record<string, string> = {};
 	let tenantId = '';
@@ -182,7 +187,7 @@ describe('AI assistant (e2e, scripted model)', () => {
 			.overrideProvider(CLAUDE_CLIENT)
 			.useValue(claude.client)
 			.compile();
-		const app = moduleRef.createNestApplication();
+		app = moduleRef.createNestApplication();
 		await app.init();
 		close = () => app.close();
 		database = app.get(DatabaseService);
@@ -491,6 +496,121 @@ describe('AI assistant (e2e, scripted model)', () => {
 		expect(finalText).toBe('Saad Javed is in 7-B.');
 		expect(result.turn.answer).toBe('Saad Javed is in 7-B.');
 		expect(result.turn.blocks[0]).toMatchObject({ type: 'table' });
+	});
+
+	it("answers policy questions from school documents, citing them, within each reader's access", async () => {
+		const documents = app.get(DocumentsService);
+		await documents.create(userIds.principal!, tenantId, {
+			title: 'Parent handbook',
+			kind: 'handbook',
+			audience: 'staff',
+			body: '# Fees\n\nFees are due by the 10th of each month. A late fee of Rs 500 is added after that.\n\n# Uniform\n\nWhite shirt and grey trousers. Sports kit on Fridays.',
+		});
+		await documents.create(userIds.principal!, tenantId, {
+			title: 'Leadership notes',
+			kind: 'policy',
+			audience: 'leadership',
+			body: 'Fee waivers:\n\nThe principal may waive late fees for families in hardship.',
+		});
+		await expect(
+			documents.create(userIds.teacher!, tenantId, {
+				title: 'Mine',
+				kind: 'other',
+				audience: 'staff',
+				body: 'A teacher cannot add school documents to the assistant.',
+			}),
+		).rejects.toMatchObject({ response: { code: 'DOCUMENTS_FORBIDDEN' } });
+
+		expect(
+			(await documents.search(userIds.principal!, tenantId, 'late fee waiver')).map((p) => p.title),
+		).toEqual(expect.arrayContaining(['Parent handbook', 'Leadership notes']));
+		const forTeacher = await documents.search(userIds.teacher!, tenantId, 'late fee waiver');
+		expect(forTeacher.map((p) => p.title)).toEqual(['Parent handbook']);
+		expect(await documents.search(userIds.teacher!, tenantId, 'the a')).toEqual([]);
+
+		claude.callTool('search_school_documents', { query: 'late fee' });
+		claude.answer('Fees are due by the 10th; after that a Rs 500 late fee is added [1].');
+		const { turn } = await assistant.ask(userIds.teacher!, tenantId, {
+			question: 'What is the late fee?',
+		});
+		expect(turn.blocks[0]).toMatchObject({
+			type: 'sources',
+			items: [{ cite: 1, title: 'Parent handbook', section: 'Fees' }],
+		});
+		expect(JSON.stringify(claude.sent.at(-1)!.body.messages)).not.toContain('hardship');
+		expect((await documents.list(userIds.teacher!, tenantId)).documents).toHaveLength(1);
+	});
+
+	it('learns from drafts staff rewrote before sending', async () => {
+		claude.callTool('draft_notice', {
+			title: 'Holiday',
+			body: 'School closed Friday.',
+			audience: 'all_parents',
+		});
+		claude.answer('A notice is ready for you to check.');
+		const { turn } = await assistant.ask(userIds.principal!, tenantId, {
+			question: 'Tell parents school is closed Friday',
+		});
+		const proposal = turn.blocks.find((block) => block.type === 'proposal') as { actionId: string };
+		await assistant.confirmAction(userIds.principal!, tenantId, proposal.actionId);
+		const [draft] = await database.db
+			.select()
+			.from(notices)
+			.where(and(eq(notices.tenantId, tenantId), eq(notices.title, 'Holiday')));
+		await database.db
+			.update(notices)
+			.set({
+				status: 'sent',
+				sentAt: new Date(),
+				body: 'Dear parents, the school will be closed this Friday for the public holiday.',
+			})
+			.where(eq(notices.id, draft!.id));
+
+		claude.callTool('writing_examples', {});
+		claude.answer('Noted.');
+		await assistant.ask(userIds.principal!, tenantId, { question: 'Draft another notice' });
+		const seen = JSON.stringify(claude.sent.at(-1)!.body.messages);
+		expect(seen).toContain('School closed Friday.');
+		expect(seen).toContain('Dear parents, the school will be closed this Friday');
+	});
+
+	it('lets leadership turn it off for one person and set the daily limit', async () => {
+		const settings = app.get(AiSettingsService);
+		await expect(settings.get(userIds.teacher!, tenantId)).rejects.toMatchObject({
+			response: { code: 'AI_SETTINGS_FORBIDDEN' },
+		});
+		const before = await settings.get(userIds.principal!, tenantId);
+		const teacher = before.members.find((member) => member.role === 'teacher')!;
+		expect(teacher).toMatchObject({ aiEnabled: true });
+		expect(
+			before.members.find((member) => member.role === 'principal')!.questionsToday,
+		).toBeGreaterThan(0);
+		expect(before.members.map((member) => member.role)).not.toContain('parent');
+
+		await settings.updateMember(userIds.principal!, tenantId, teacher.membershipId, {
+			aiEnabled: false,
+		});
+		await expect(
+			assistant.ask(userIds.teacher!, tenantId, { question: 'Hi' }),
+		).rejects.toMatchObject({
+			response: { code: 'AI_TURNED_OFF_FOR_YOU' },
+		});
+		expect(await assistant.status(userIds.teacher!, tenantId)).toMatchObject({
+			reason: 'turned_off_for_you',
+		});
+		await settings.updateMember(userIds.principal!, tenantId, teacher.membershipId, {
+			aiEnabled: true,
+		});
+
+		const used = before.members.find((member) => member.role === 'principal')!.questionsToday;
+		await settings.update(userIds.principal!, tenantId, { dailyLimit: used });
+		await expect(
+			assistant.ask(userIds.principal!, tenantId, { question: 'Hi' }),
+		).rejects.toMatchObject({
+			response: { code: 'AI_DAILY_LIMIT' },
+		});
+		const after = await settings.update(userIds.principal!, tenantId, { dailyLimit: null });
+		expect(after).toMatchObject({ dailyLimit: null, aiEnabled: true });
 	});
 
 	it('stays off when the school turns it off, and lets a proposal be cancelled', async () => {

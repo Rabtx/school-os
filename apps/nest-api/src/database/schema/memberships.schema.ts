@@ -1,4 +1,4 @@
-import { index, pgEnum, pgTable, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { boolean, index, pgEnum, pgTable, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 import { campuses } from './campuses.schema';
 import { tenants } from './tenants.schema';
@@ -30,6 +30,8 @@ export const memberships = pgTable(
 		campusId: uuid('campus_id').references(() => campuses.id, { onDelete: 'set null' }),
 		role: membershipRole('role').notNull(),
 		status: membershipStatus('status').notNull().default('active'),
+		/** Leadership can turn the assistant off for one person. */
+		aiEnabled: boolean('ai_enabled').notNull().default(true),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 	},

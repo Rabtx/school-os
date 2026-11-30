@@ -4,6 +4,7 @@ import type { AssistantContext, AssistantTool } from './assistant.tool';
 import { AcademicsTools } from './tools/academics.tools';
 import { CommunicationTools } from './tools/communication.tools';
 import { CourseworkTools } from './tools/coursework.tools';
+import { DocumentsTools } from './tools/documents.tools';
 import { SchoolTools } from './tools/school.tools';
 import { StudentsTools } from './tools/students.tools';
 
@@ -21,6 +22,7 @@ export class AssistantRegistry {
 		academics: AcademicsTools,
 		coursework: CourseworkTools,
 		communication: CommunicationTools,
+		documents: DocumentsTools,
 	) {
 		this.all = [
 			...school.tools(),
@@ -28,6 +30,7 @@ export class AssistantRegistry {
 			...academics.tools(),
 			...coursework.tools(),
 			...communication.tools(),
+			...documents.tools(),
 		];
 	}
 

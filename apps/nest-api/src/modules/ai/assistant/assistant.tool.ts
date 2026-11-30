@@ -60,7 +60,12 @@ export type WriteTool<Input extends z.ZodObject = z.ZodObject> = ToolBase<Input>
 	execute: (
 		context: AssistantContext,
 		input: z.infer<Input>,
-	) => Promise<{ summary: string; href?: string }>;
+	) => Promise<{
+		summary: string;
+		href?: string;
+		/** What the draft became, kept as an example of the school's own writing. */
+		example?: { kind: string; refId: string; draft: string };
+	}>;
 };
 
 export type AssistantTool = ReadTool | WriteTool;
