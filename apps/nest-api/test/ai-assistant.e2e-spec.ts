@@ -1,0 +1,365 @@
+import 'dotenv/config';
+
+import { randomUUID } from 'node:crypto';
+import Anthropic from '@anthropic-ai/sdk';
+import { Test } from '@nestjs/testing';
+import { and, eq } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { AppModule } from '@/app.module';
+import { DatabaseService } from '@/database/database.service';
+import {
+	academicYears,
+	aiActions,
+	aiTurns,
+	campuses,
+	classes,
+	enrollments,
+	guardians,
+	memberships,
+	messages,
+	sections,
+	studentGuardians,
+	students,
+	tenantSettings,
+	tenants,
+	users,
+} from '@/database/schema';
+import { AssistantService } from '@/modules/ai/assistant/assistant.service';
+import { CLAUDE_CLIENT } from '@/modules/ai/claude.client';
+
+type Sent = { body: Record<string, unknown>; headers: Headers };
+
+/** A Claude client that replays scripted replies and keeps every request it was sent. */
+function scriptedClaude() {
+	const replies: Array<Record<string, unknown>> = [];
+	const sent: Sent[] = [];
+	const client = new Anthropic({
+		apiKey: 'test-key',
+		maxRetries: 0,
+		fetch: async (_url, init) => {
+			sent.push({
+				body: JSON.parse(String(init?.body)) as Record<string, unknown>,
+				headers: new Headers(init?.headers),
+			});
+			const reply = replies.shift();
+			if (!reply) throw new Error('No scripted reply left');
+			return new Response(JSON.stringify(reply), {
+				status: 200,
+				headers: { 'content-type': 'application/json', 'request-id': `req_${sent.length}` },
+			});
+		},
+	});
+	const message = (content: unknown[], stop: 'tool_use' | 'end_turn' | 'refusal') =>
+		replies.push({
+			id: `msg_${randomUUID()}`,
+			type: 'message',
+			role: 'assistant',
+			model: 'claude-opus-5-5',
+			content,
+			stop_reason: stop,
+			stop_sequence: null,
+			stop_details: null,
+			usage: {
+				input_tokens: 100,
+				output_tokens: 20,
+				cache_creation_input_tokens: 0,
+				cache_read_input_tokens: 0,
+			},
+		});
+	return {
+		client,
+		sent,
+		callTool: (name: string, input: unknown) =>
+			message(
+				[{ type: 'tool_use', id: `toolu_${randomUUID().slice(0, 8)}`, name, input }],
+				'tool_use',
+			),
+		answer: (text: string) => message([{ type: 'text', text }], 'end_turn'),
+		refuse: () => message([], 'refusal'),
+	};
+}
+
+describe('AI assistant (e2e, scripted model)', () => {
+	const claude = scriptedClaude();
+	let database: DatabaseService;
+	let assistant: AssistantService;
+	let close: () => Promise<void>;
+	const emails: string[] = [];
+	const userIds: Record<string, string> = {};
+	let tenantId = '';
+	let studentId = '';
+	let guardianId = '';
+
+	const addMember = async (key: string, role: 'principal' | 'teacher' | 'parent') => {
+		const email = `ai-${key}-${randomUUID()}@example.com`;
+		emails.push(email);
+		const [user] = await database.db
+			.insert(users)
+			.values({
+				email,
+				username: `ai_${randomUUID().replaceAll('-', '').slice(0, 10)}`,
+				passwordHash: 'hash',
+			})
+			.returning();
+		await database.db
+			.insert(memberships)
+			.values({ tenantId, userId: user!.id, role, status: 'active' });
+		userIds[key] = user!.id;
+	};
+
+	beforeAll(async () => {
+		const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+			.overrideProvider(CLAUDE_CLIENT)
+			.useValue(claude.client)
+			.compile();
+		const app = moduleRef.createNestApplication();
+		await app.init();
+		close = () => app.close();
+		database = app.get(DatabaseService);
+		assistant = app.get(AssistantService);
+
+		const [tenant] = await database.db
+			.insert(tenants)
+			.values({ name: 'Greenfield School', slug: `ai-${randomUUID().slice(0, 8)}` })
+			.returning();
+		tenantId = tenant!.id;
+		await database.db.insert(tenantSettings).values({ tenantId });
+		await addMember('principal', 'principal');
+		await addMember('teacher', 'teacher');
+		await addMember('parent', 'parent');
+		const [campus] = await database.db
+			.insert(campuses)
+			.values({ tenantId, name: 'Main', code: 'MAIN' })
+			.returning();
+		const [year] = await database.db
+			.insert(academicYears)
+			.values({
+				tenantId,
+				name: '2026-27',
+				startsOn: '2026-08-01',
+				endsOn: '2027-06-30',
+				status: 'active',
+			})
+			.returning();
+		const [schoolClass] = await database.db
+			.insert(classes)
+			.values({ tenantId, name: 'Class 7' })
+			.returning();
+		const [section] = await database.db
+			.insert(sections)
+			.values({
+				tenantId,
+				campusId: campus!.id,
+				classId: schoolClass!.id,
+				academicYearId: year!.id,
+				name: '7-B',
+			})
+			.returning();
+		const [student] = await database.db
+			.insert(students)
+			.values({
+				tenantId,
+				campusId: campus!.id,
+				studentCode: 'GF-1',
+				firstName: 'Saad',
+				lastName: 'Javed',
+			})
+			.returning();
+		studentId = student!.id;
+		await database.db
+			.insert(enrollments)
+			.values({ tenantId, studentId, sectionId: section!.id, academicYearId: year!.id });
+		const [guardian] = await database.db
+			.insert(guardians)
+			.values({ tenantId, firstName: 'Javed', lastName: 'Akhtar', phone: '0300 1112223' })
+			.returning();
+		guardianId = guardian!.id;
+		await database.db
+			.insert(studentGuardians)
+			.values({ tenantId, studentId, guardianId, relationship: 'father', isPrimary: true });
+	});
+
+	let conversationId = '';
+	let actionId = '';
+
+	it('answers from tools, draws the data as blocks and only proposes a message', async () => {
+		claude.callTool('find_students', { query: 'saad' });
+		claude.callTool('message_family', {
+			studentId,
+			guardianId,
+			body: 'Saad was absent today. Is he well?',
+		});
+		claude.answer('Saad Javed is in 7-B. A message to his father is ready for you to check.');
+
+		const result = await assistant.ask(userIds.principal!, tenantId, {
+			question: 'Message Saad’s father that he was absent',
+			page: { path: '/admin/attendance', title: 'Attendance' },
+		});
+		conversationId = result.conversation.id;
+
+		expect(result.turn.answer).toContain('ready for you to check');
+		const [table, proposal] = result.turn.blocks;
+		expect(table).toMatchObject({
+			type: 'table',
+			rows: [
+				{ cells: ['Saad Javed', 'GF-1', '7-B'], href: `/admin/students?student=${studentId}` },
+			],
+		});
+		expect(proposal).toMatchObject({
+			type: 'proposal',
+			status: 'proposed',
+			confirmLabel: 'Send message',
+		});
+		actionId = (proposal as { actionId: string }).actionId;
+
+		// Nothing was sent: the message waits for the principal.
+		const sentMessages = await database.db
+			.select()
+			.from(messages)
+			.where(eq(messages.tenantId, tenantId));
+		expect(sentMessages).toHaveLength(0);
+
+		// The model saw the tool data and was told the write is only proposed.
+		const first = claude.sent[0]!;
+		expect(first.headers.get('anthropic-beta')).toContain('server-side-fallback-2026-07-01');
+		expect(first.body).toMatchObject({ model: 'claude-opus-5-5', fallbacks: 'default' });
+		expect((first.body.system as Array<{ cache_control?: unknown }>)[0]?.cache_control).toEqual({
+			type: 'ephemeral',
+		});
+		const offered = (first.body.tools as Array<{ name: string }>).map((tool) => tool.name);
+		expect(offered).toEqual(
+			expect.arrayContaining(['school_today', 'find_students', 'message_family']),
+		);
+		const context = JSON.stringify(first.body.messages);
+		expect(context).toContain('Greenfield School');
+		expect(context).toContain('They are on: Attendance (/admin/attendance)');
+		expect(JSON.stringify(claude.sent[1]!.body.messages)).toContain(studentId);
+		expect(JSON.stringify(claude.sent[2]!.body.messages)).toContain('nothing has happened yet');
+
+		const [turn] = await database.db
+			.select()
+			.from(aiTurns)
+			.where(eq(aiTurns.conversationId, conversationId));
+		expect(turn).toMatchObject({
+			status: 'answered',
+			toolsUsed: ['find_students', 'message_family'],
+		});
+		expect(turn!.transcript).toHaveLength(6);
+	});
+
+	it('sends the message only when the person confirms, and only once', async () => {
+		const done = await assistant.confirmAction(userIds.principal!, tenantId, actionId);
+		expect(done).toMatchObject({
+			status: 'done',
+			summary: 'Sent to Javed Akhtar.',
+			href: '/admin/messages',
+		});
+		const sentMessages = await database.db
+			.select()
+			.from(messages)
+			.where(and(eq(messages.tenantId, tenantId), eq(messages.direction, 'to_family')));
+		expect(sentMessages.map((message) => message.body)).toEqual([
+			'Saad was absent today. Is he well?',
+		]);
+
+		await expect(
+			assistant.confirmAction(userIds.principal!, tenantId, actionId),
+		).rejects.toMatchObject({
+			response: { code: 'AI_ACTION_DECIDED' },
+		});
+		const { turns } = await assistant.getConversation(userIds.principal!, tenantId, conversationId);
+		expect(turns[0]!.blocks[1]).toMatchObject({
+			type: 'proposal',
+			status: 'done',
+			href: '/admin/messages',
+		});
+	});
+
+	it('replays the conversation so far on the next question', async () => {
+		claude.answer('You asked about Saad Javed.');
+		await assistant.ask(userIds.principal!, tenantId, {
+			question: 'Who did I ask about?',
+			conversationId,
+		});
+		const replayed = claude.sent.at(-1)!.body.messages as unknown[];
+		expect(replayed).toHaveLength(7);
+		expect(JSON.stringify(replayed[0])).toContain('Message Saad’s father');
+	});
+
+	it('keeps leadership tools from teachers and the assistant from parents', async () => {
+		claude.answer('Here is what I can see.');
+		await assistant.ask(userIds.teacher!, tenantId, { question: 'How is today?' });
+		const offered = (claude.sent.at(-1)!.body.tools as Array<{ name: string }>).map(
+			(tool) => tool.name,
+		);
+		expect(offered).not.toContain('school_today');
+		expect(offered).toContain('list_homework');
+
+		await expect(
+			assistant.ask(userIds.parent!, tenantId, { question: 'Hi' }),
+		).rejects.toMatchObject({
+			response: { code: 'AI_NOT_AVAILABLE' },
+		});
+	});
+
+	it('records a refusal without making anything up', async () => {
+		claude.refuse();
+		const { turn } = await assistant.ask(userIds.principal!, tenantId, {
+			question: 'Something off-limits',
+		});
+		expect(turn).toMatchObject({
+			status: 'refused',
+			answer: 'I can’t help with that one.',
+			blocks: [],
+		});
+	});
+
+	it('stays off when the school turns it off, and lets a proposal be cancelled', async () => {
+		claude.callTool('draft_notice', {
+			title: 'Sports day',
+			body: 'Sports day is on Friday.',
+			audience: 'classes',
+			classNames: ['7-B'],
+		});
+		claude.answer('A notice for 7-B is ready for you to check.');
+		const { turn } = await assistant.ask(userIds.principal!, tenantId, {
+			question: 'Tell 7-B about sports day',
+		});
+		const proposal = turn.blocks[0] as { actionId: string; facts: Array<{ value: string }> };
+		expect(proposal.facts[0]!.value).toBe('Parents of 7-B');
+		expect(
+			await assistant.cancelAction(userIds.principal!, tenantId, proposal.actionId),
+		).toMatchObject({
+			status: 'cancelled',
+		});
+		const [action] = await database.db
+			.select()
+			.from(aiActions)
+			.where(eq(aiActions.id, proposal.actionId));
+		expect(action?.status).toBe('cancelled');
+
+		await database.db
+			.update(tenantSettings)
+			.set({ aiEnabled: false })
+			.where(eq(tenantSettings.tenantId, tenantId));
+		await expect(
+			assistant.ask(userIds.principal!, tenantId, { question: 'Hello' }),
+		).rejects.toMatchObject({
+			response: { code: 'AI_TURNED_OFF' },
+		});
+		expect(await assistant.status(userIds.principal!, tenantId)).toMatchObject({
+			ok: false,
+			reason: 'turned_off',
+		});
+	});
+
+	afterAll(async () => {
+		if (tenantId) await database.db.delete(tenants).where(eq(tenants.id, tenantId));
+		for (const email of emails) {
+			// oxlint-disable-next-line no-await-in-loop -- a few test users
+			await database.db.delete(users).where(eq(users.email, email));
+		}
+		await close();
+	});
+});

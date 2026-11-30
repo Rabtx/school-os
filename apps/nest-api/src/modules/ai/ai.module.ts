@@ -1,14 +1,55 @@
 import { Module } from '@nestjs/common';
 
+import { AcademicModule } from '@/modules/academic/academic.module';
+import { ApprovalsModule } from '@/modules/approvals/approvals.module';
+import { AssessmentsModule } from '@/modules/assessments/assessments.module';
+import { AttendanceModule } from '@/modules/attendance/attendance.module';
 import { AuthModule } from '@/modules/auth/auth.module';
+import { HomeworkModule } from '@/modules/homework/homework.module';
+import { MembershipsModule } from '@/modules/memberships/memberships.module';
+import { MessagesModule } from '@/modules/messages/messages.module';
+import { NoticesModule } from '@/modules/notices/notices.module';
+import { RulesModule } from '@/modules/rules/rules.module';
+import { StudentsModule } from '@/modules/students/students.module';
 import { TenantsModule } from '@/modules/tenants/tenants.module';
 import { AiController } from './ai.controller';
 import { AiService } from './ai.service';
+import { AssistantRegistry } from './assistant/assistant.registry';
+import { AssistantRepository } from './assistant/assistant.repository';
+import { AssistantService } from './assistant/assistant.service';
+import { CommunicationTools } from './assistant/tools/communication.tools';
+import { CourseworkTools } from './assistant/tools/coursework.tools';
+import { SchoolTools } from './assistant/tools/school.tools';
+import { StudentsTools } from './assistant/tools/students.tools';
+import { claudeClientProvider } from './claude.client';
 
 @Module({
-	imports: [AuthModule, TenantsModule],
+	imports: [
+		AuthModule,
+		TenantsModule,
+		MembershipsModule,
+		RulesModule,
+		AcademicModule,
+		ApprovalsModule,
+		AssessmentsModule,
+		AttendanceModule,
+		HomeworkModule,
+		MessagesModule,
+		NoticesModule,
+		StudentsModule,
+	],
 	controllers: [AiController],
-	providers: [AiService],
+	providers: [
+		claudeClientProvider,
+		AiService,
+		AssistantService,
+		AssistantRepository,
+		AssistantRegistry,
+		SchoolTools,
+		StudentsTools,
+		CourseworkTools,
+		CommunicationTools,
+	],
 	exports: [AiService],
 })
 export class AiModule {}

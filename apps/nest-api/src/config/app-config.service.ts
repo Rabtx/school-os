@@ -170,4 +170,7 @@ export class AppConfigService {
 	get noticeSchedulerEnabled(): boolean {
 		return this.config.noticeSchedulerEnabled;
 	}
+	get ai(): AppConfig['ai'] {
+		return this.config.ai;
+	}
 }

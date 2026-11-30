@@ -72,6 +72,12 @@ export type AppConfig = {
 	attendanceRulesWorkerEnabled: boolean;
 	attendanceRulesIntervalMs: number;
 	noticeSchedulerEnabled: boolean;
+	ai: {
+		apiKey?: string;
+		model: string;
+		effort: 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+		dailyTurnsPerPerson: number;
+	};
 };
 
 export function createAppConfig(env: Env = parseEnv()): AppConfig {
@@ -186,5 +192,11 @@ export function createAppConfig(env: Env = parseEnv()): AppConfig {
 			env.NOTICE_SCHEDULER_ENABLED !== undefined
 				? env.NOTICE_SCHEDULER_ENABLED === 'true'
 				: env.NODE_ENV !== 'test',
+		ai: {
+			apiKey: env.ANTHROPIC_API_KEY,
+			model: env.AI_MODEL,
+			effort: env.AI_EFFORT,
+			dailyTurnsPerPerson: env.AI_DAILY_TURNS_PER_PERSON,
+		},
 	};
 }

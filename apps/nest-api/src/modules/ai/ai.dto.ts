@@ -1,19 +1,5 @@
 import * as z from 'zod';
 
-export const assistMessageSchema = z
-	.object({
-		role: z.enum(['user', 'assistant', 'system']),
-		content: z.string().trim().min(1).max(8_000),
-	})
-	.strict();
-
-export const assistRequestSchema = z
-	.object({
-		messages: z.array(assistMessageSchema).min(1).max(40),
-		context: z.string().trim().max(4_000).optional(),
-	})
-	.strict();
-
 export const academicDraftRequestSchema = z
 	.object({
 		kind: z.enum(['homework', 'assessment']),
@@ -28,12 +14,6 @@ export const academicDraftRequestSchema = z
 	})
 	.strict();
 
-export class AssistRequestDto {
-	static schema = assistRequestSchema;
-	messages!: Array<{ role: 'user' | 'assistant' | 'system'; content: string }>;
-	context?: string;
-}
-
 export class AcademicDraftRequestDto {
 	static schema = academicDraftRequestSchema;
 	kind!: 'homework' | 'assessment';
@@ -47,14 +27,7 @@ export class AcademicDraftRequestDto {
 	tone?: 'standard' | 'challenge' | 'support';
 }
 
-export type AssistRequestInput = z.infer<typeof assistRequestSchema>;
 export type AcademicDraftRequestInput = z.infer<typeof academicDraftRequestSchema>;
-
-export type AssistResponse = {
-	reply: string;
-	provider: string;
-	model: string;
-};
 
 export type AcademicDraftResponse = {
 	title: string;
@@ -64,3 +37,27 @@ export type AcademicDraftResponse = {
 	provider: string;
 	model: string;
 };
+
+const pageContextSchema = z
+	.object({
+		path: z.string().trim().startsWith('/').max(200),
+		title: z.string().trim().max(120).optional(),
+		studentId: z.string().uuid().optional(),
+		sectionId: z.string().uuid().optional(),
+	})
+	.strict();
+
+export const askAssistantSchema = z
+	.object({
+		question: z.string().trim().min(1).max(4000),
+		conversationId: z.string().uuid().optional(),
+		page: pageContextSchema.nullable().optional(),
+	})
+	.strict();
+
+export class AskAssistantDto {
+	static schema = askAssistantSchema;
+	question!: string;
+	conversationId?: string;
+	page?: z.infer<typeof pageContextSchema> | null;
+}

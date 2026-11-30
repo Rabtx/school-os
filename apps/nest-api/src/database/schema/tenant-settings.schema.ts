@@ -34,6 +34,8 @@ export const tenantSettings = pgTable(
 			.default('leadership'),
 		/** Tell the family each time someone opens their child's medical notes. */
 		notifyFamilyOnMedicalAccess: boolean('notify_family_on_medical_access').notNull().default(true),
+		/** The assistant for this school; it also needs the API's Claude key. */
+		aiEnabled: boolean('ai_enabled').notNull().default(true),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 	},
