@@ -1,0 +1,91 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { requireToken } from "@/lib/api/require-token";
+import { useAuth } from "@/modules/auth/context/auth-context";
+import { assistantService } from "../services/assistant.service";
+import type { AskInput } from "../types/assistant.types";
+
+export const assistantKeys = {
+	all: (tenantId: string) => ["assistant", tenantId] as const,
+	status: (tenantId: string) => ["assistant", tenantId, "status"] as const,
+	conversations: (tenantId: string) => ["assistant", tenantId, "conversations"] as const,
+	conversation: (tenantId: string, id: string) =>
+		["assistant", tenantId, "conversation", id] as const,
+};
+
+export function useAssistantStatusQuery(tenantId: string | null) {
+	const { token } = useAuth();
+	return useQuery({
+		queryKey: assistantKeys.status(tenantId ?? ""),
+		queryFn: () => assistantService.status(requireToken(token), tenantId ?? ""),
+		enabled: Boolean(token && tenantId),
+		staleTime: 5 * 60_000,
+		retry: false,
+	});
+}
+
+export function useAssistantConversationsQuery(tenantId: string | null, enabled = true) {
+	const { token } = useAuth();
+	return useQuery({
+		queryKey: assistantKeys.conversations(tenantId ?? ""),
+		queryFn: () =>
+			assistantService
+				.conversations(requireToken(token), tenantId ?? "")
+				.then((response) => response.conversations),
+		enabled: enabled && Boolean(token && tenantId),
+	});
+}
+
+export function useAssistantConversationQuery(
+	tenantId: string | null,
+	conversationId: string | null,
+) {
+	const { token } = useAuth();
+	return useQuery({
+		queryKey: assistantKeys.conversation(tenantId ?? "", conversationId ?? ""),
+		queryFn: () =>
+			assistantService.conversation(requireToken(token), tenantId ?? "", conversationId ?? ""),
+		enabled: Boolean(token && tenantId && conversationId),
+	});
+}
+
+export function useAskAssistantMutation(tenantId: string | null) {
+	const { token } = useAuth();
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: (input: AskInput) =>
+			assistantService.ask(requireToken(token), tenantId ?? "", input),
+		onSuccess: () =>
+			queryClient.invalidateQueries({ queryKey: assistantKeys.conversations(tenantId ?? "") }),
+	});
+}
+
+export function useArchiveConversationMutation(tenantId: string | null) {
+	const { token } = useAuth();
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: (conversationId: string) =>
+			assistantService.archive(requireToken(token), tenantId ?? "", conversationId),
+		onSuccess: () =>
+			queryClient.invalidateQueries({ queryKey: assistantKeys.conversations(tenantId ?? "") }),
+	});
+}
+
+/** Confirms or drops a proposal; the screen it changed refreshes too. */
+export function useProposalMutation(tenantId: string | null) {
+	const { token } = useAuth();
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: ({ actionId, decision }: { actionId: string; decision: "confirm" | "cancel" }) =>
+			decision === "confirm"
+				? assistantService.confirm(requireToken(token), tenantId ?? "", actionId)
+				: assistantService.cancel(requireToken(token), tenantId ?? "", actionId),
+		onSuccess: (result) => {
+			if (result.status === "done") {
+				void queryClient.invalidateQueries({ queryKey: ["notices"] });
+				void queryClient.invalidateQueries({ queryKey: ["messages"] });
+			}
+		},
+	});
+}

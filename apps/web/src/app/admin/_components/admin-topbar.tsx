@@ -33,6 +33,9 @@ function crumbsForPath(pathname: string, root: string): Crumb[] {
 			{ label: "Security" },
 		];
 	}
+	if (pathname.startsWith("/admin/ai")) {
+		return [{ label: root, href: "/admin" }, { label: "Ask School OS" }];
+	}
 	if (pathname.startsWith("/admin/timetable")) {
 		return [{ label: root, href: "/admin" }, { label: "Timetable" }];
 	}

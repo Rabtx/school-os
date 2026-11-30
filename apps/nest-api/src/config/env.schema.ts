@@ -98,6 +98,11 @@ export const envSchema = z
 		/** Sends scheduled notices; on by default outside tests. */
 		NOTICE_SCHEDULER_ENABLED: z.enum(['true', 'false']).optional(),
 		ATTENDANCE_RULES_INTERVAL_MS: z.coerce.number().int().min(10_000).max(600_000).default(60_000),
+		/** Claude for the assistant; AI stays off until a key is set. */
+		ANTHROPIC_API_KEY: z.string().min(1).optional(),
+		AI_MODEL: z.string().min(1).default('claude-opus-5-5'),
+		AI_EFFORT: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).default('medium'),
+		AI_DAILY_TURNS_PER_PERSON: z.coerce.number().int().min(1).max(10_000).default(200),
 	})
 	.superRefine((env, context) => {
 		if (env.NODE_ENV !== 'production') {

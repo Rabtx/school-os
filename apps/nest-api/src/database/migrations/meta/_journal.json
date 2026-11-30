@@ -295,6 +295,13 @@
 			"when": 1787530000000,
 			"tag": "0041_data_integrity",
 			"breakpoints": true
+		},
+		{
+			"idx": 44,
+			"version": "7",
+			"when": 1787540000000,
+			"tag": "0042_ai_assistant",
+			"breakpoints": true
 		}
 	]
 }

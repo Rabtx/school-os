@@ -1,0 +1,56 @@
+---
+title: Ask School OS (the assistant)
+description: How the in-app assistant answers from the school's own records, proposes changes, and how to turn it on.
+---
+
+## What it does
+
+Staff ask questions about their school in their own words, in English or Urdu. The assistant answers with:
+- a short line of text;
+- cards drawn from the school's records: numbers, fact rows, tables that link to the record, buttons
+  to the right screen.
+
+It is available in three places:
+
+- **Ask School OS** (`/admin/ai`): the central chat. Each person's conversations are kept, and only
+  they can see them.
+- **Command search** (⌘K or Ctrl+K): type a question and press Tab. The answer appears in the
+  palette, about the page you are on.
+- **On every page**: with the palette empty, it offers questions that fit the page you are on
+  (attendance, students, homework, tests, notices, approvals).
+
+## How it stays safe
+
+- **Tools, not guesses.** Claude only answers from tools. Each tool wraps a service the screens already
+  use (`apps/nest-api/src/modules/ai/assistant/tools/`) and runs as the person asking, so it never sees
+  more than they can.
+- **Numbers come from your records.** The cards are built from tool data, not written by the model.
+- **Draft, then confirm.** Tools that change something (draft a notice, message a family) only
+  propose. The person sees a card with **Save draft** or **Send message** and **Not now**. Nothing
+  happens until they confirm, and a suggestion expires after a day.
+- **Roles.** The assistant is for staff only; parents and students don't get it. Teachers get
+  tools for their own classes, and leadership gets the school-wide ones too.
+- **Limits.** Each person can ask 200 questions a day by default. Each school can turn the assistant
+  off. Medical notes and fees are never available to it.
+
+## Turning it on
+
+Set these on the Nest API:
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `ANTHROPIC_API_KEY` | none | Turns the assistant on. Without it the page says it is not set up. |
+| `AI_MODEL` | `claude-opus-5-5` | The Claude model. |
+| `AI_EFFORT` | `medium` | How hard the model thinks: `low`, `medium`, `high`, `xhigh` or `max`. |
+| `AI_DAILY_TURNS_PER_PERSON` | `200` | Questions per person per day. |
+
+Schools switch it off with `tenant_settings.ai_enabled`.
+
+## Adding a tool
+
+1. Write it in a tools class under `modules/ai/assistant/tools/` with `readTool` or `writeTool`. Give
+   it a Zod input, a plain description, and an `audience` (`staff` or `leadership`).
+2. Call the existing service with `context.userId` and `context.tenantId`. Don't query tables
+   directly, so the service's permission checks still apply.
+3. Return `data` for the model (short) and `blocks` for the person.
+4. Cover it in `test/ai-assistant.e2e-spec.ts`, which runs the real tool loop against a scripted model.

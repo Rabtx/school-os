@@ -26,6 +26,7 @@
 		"db:seed-demo-logins": "bun src/database/seed/seed-demo-logins.ts"
 	},
 	"dependencies": {
+		"@anthropic-ai/sdk": "^1.14.0",
 		"@nestjs/common": "^12.3.2",
 		"@nestjs/core": "^12.3.2",
 		"@nestjs/platform-express": "^12.3.2",
