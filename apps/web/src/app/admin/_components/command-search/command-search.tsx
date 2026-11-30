@@ -280,10 +280,19 @@ function CommandSearchPanel({
 					{askAssistant.isPending ? (
 						<p
 							role="status"
-							className="flex items-center gap-3 text-[14px] text-dashboard-text-secondary"
+							aria-live="polite"
+							className="flex items-start gap-3 whitespace-pre-line text-[14px]/5 text-dashboard-text-secondary"
 						>
-							<AiBadge />
-							<span className="animate-pulse motion-reduce:animate-none">Looking into it…</span>
+							<AiBadge className="mt-px" />
+							{askAssistant.live?.text ? (
+								<span className="min-w-0 text-dashboard-text-primary">
+									{askAssistant.live.text}
+								</span>
+							) : (
+								<span className="animate-pulse motion-reduce:animate-none">
+									{askAssistant.live?.status ?? "Looking into it…"}
+								</span>
+							)}
 						</p>
 					) : askError ? (
 						<p

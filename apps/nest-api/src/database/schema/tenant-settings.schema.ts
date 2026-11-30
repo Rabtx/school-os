@@ -36,6 +36,8 @@ export const tenantSettings = pgTable(
 		notifyFamilyOnMedicalAccess: boolean('notify_family_on_medical_access').notNull().default(true),
 		/** The assistant for this school; it also needs the API's Claude key. */
 		aiEnabled: boolean('ai_enabled').notNull().default(true),
+		/** Questions per person per day; null uses the API's default. */
+		aiDailyLimit: integer('ai_daily_limit'),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 	},

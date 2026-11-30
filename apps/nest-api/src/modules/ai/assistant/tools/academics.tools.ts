@@ -64,6 +64,7 @@ export class AcademicsTools {
 	private classMarks() {
 		return readTool({
 			name: 'class_marks',
+			status: 'Reading the class marks…',
 			audience: 'staff',
 			description:
 				"A class's marks: the average in each subject and each student's average, lowest first. Use it for 'who is struggling in 7-B', 'which subject is weakest', or comparing terms (call it once per term).",
@@ -149,6 +150,7 @@ export class AcademicsTools {
 	private studentMarks() {
 		return readTool({
 			name: 'student_marks',
+			status: 'Reading the marks…',
 			audience: 'staff',
 			description:
 				"One student's marks by subject and term. Needs the student's id from find_students. Use it to explain a student's results or a drop between terms.",
@@ -208,6 +210,7 @@ export class AcademicsTools {
 	private classTimetable() {
 		return readTool({
 			name: 'class_timetable',
+			status: 'Opening the timetable…',
 			audience: 'staff',
 			description: "A class's lessons for a week: subject, teacher and room for each period.",
 			input: z
@@ -270,6 +273,7 @@ export class AcademicsTools {
 	private myDay() {
 		return readTool({
 			name: 'my_day',
+			status: 'Opening your timetable…',
 			audience: 'staff',
 			description: "The asking teacher's own lessons on a day: period, class, subject and room.",
 			input: z

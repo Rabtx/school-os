@@ -6,6 +6,7 @@ import { AcademicService } from '@/modules/academic/academic.service';
 import { MessagesService } from '@/modules/messages/messages.service';
 import { NoticesService } from '@/modules/notices/notices.service';
 import { StudentsService } from '@/modules/students/students.service';
+import { AssistantRepository } from '../assistant.repository';
 import { type AssistantContext, type AssistantTool, readTool, writeTool } from '../assistant.tool';
 import { shortDate } from './format';
 
@@ -26,15 +27,44 @@ export class CommunicationTools {
 		private readonly messages: MessagesService,
 		private readonly students: StudentsService,
 		private readonly academic: AcademicService,
+		private readonly examples: AssistantRepository,
 	) {}
 
 	tools(): AssistantTool[] {
-		return [this.listNotices(), this.draftNotice(), this.messageFamily()];
+		return [this.writingExamples(), this.listNotices(), this.draftNotice(), this.messageFamily()];
+	}
+
+	private writingExamples() {
+		return readTool({
+			name: 'writing_examples',
+			audience: 'staff',
+			status: 'Reading how your school writes…',
+			description:
+				'How this school writes to families: its latest sent notices, and drafts of yours that staff rewrote before sending. Call it before drafting a notice or a message and match that tone, length and wording.',
+			input: z.object({}).strict(),
+			run: async (context) => {
+				const [recent, corrected] = await Promise.all([
+					this.examples.recentSentNotices(context.tenantId),
+					this.examples.correctedDrafts(context.tenantId),
+				]);
+				return {
+					data: {
+						recentNotices: recent,
+						rewrittenDrafts: corrected.map((row) => ({
+							yourDraft: row.draft,
+							whatWasSent: `${row.title}\n\n${row.body}`,
+						})),
+					},
+					blocks: [],
+				};
+			},
+		});
 	}
 
 	private listNotices() {
 		return readTool({
 			name: 'list_notices',
+			status: 'Checking notices…',
 			audience: 'staff',
 			description:
 				'Notices that were sent, are scheduled, or are drafts, with how many families read them.',
@@ -124,6 +154,7 @@ export class CommunicationTools {
 			.strict();
 		return writeTool({
 			name: 'draft_notice',
+			status: 'Drafting the notice…',
 			audience: 'staff',
 			description:
 				'Propose a notice. The person sees it and confirms; then it is saved as a draft they can send from Notices. Write it in plain words a parent understands.',
@@ -149,6 +180,7 @@ export class CommunicationTools {
 				return {
 					summary: `Saved "${notice.title}" as a draft.`,
 					href: '/admin/notices?tab=drafts',
+					example: { kind: 'notice', refId: notice.id, draft: `${value.title}\n\n${value.body}` },
 				};
 			},
 		});
@@ -179,6 +211,7 @@ export class CommunicationTools {
 		};
 		return writeTool({
 			name: 'message_family',
+			status: 'Writing the message…',
 			audience: 'staff',
 			description:
 				"Propose a message to one of a student's guardians. The person reads it and confirms before it is sent on the app, WhatsApp or SMS.",

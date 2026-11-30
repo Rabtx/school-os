@@ -7,6 +7,7 @@ import {
 	Message01Icon,
 	SecurityCheckIcon,
 	Settings02Icon,
+	SparklesIcon,
 	UserGroupIcon,
 } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/react";
@@ -59,6 +60,12 @@ const ITEMS: Item[] = [
 		label: "Privacy & consent",
 		icon: SecurityCheckIcon,
 		permission: PermissionCodes.TENANT_SETTINGS_READ,
+	},
+	{
+		href: "/admin/settings/ai",
+		label: "AI assistant",
+		icon: SparklesIcon,
+		permission: PermissionCodes.TENANT_SETTINGS_WRITE,
 	},
 	{
 		href: "/billing",

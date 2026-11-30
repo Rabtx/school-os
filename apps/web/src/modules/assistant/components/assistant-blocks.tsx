@@ -128,6 +128,35 @@ function AssistantBlockView({
 			);
 		case "proposal":
 			return <ProposalBlock block={block} tenantId={tenantId} />;
+		case "sources":
+			return (
+				<section aria-label="Sources">
+					<p className="mb-1.5 text-[13px] text-dashboard-text-dim">From your school's documents</p>
+					<ol className="flex flex-col gap-2">
+						{block.items.map((item) => (
+							<li
+								key={item.cite}
+								className="flex gap-3 rounded-[10px] border border-dashboard-border bg-dashboard-surface px-3 py-2.5"
+							>
+								<span className="font-mono text-[12px] text-[var(--rx-accent)] tabular-nums">
+									[{item.cite}]
+								</span>
+								<div className="min-w-0">
+									<p className="text-[13px] text-dashboard-text-primary">
+										{item.title}
+										{item.section ? (
+											<span className="text-dashboard-text-dim"> · {item.section}</span>
+										) : null}
+									</p>
+									<p className="mt-0.5 whitespace-pre-line text-[12px] text-dashboard-text-secondary">
+										{item.excerpt}
+									</p>
+								</div>
+							</li>
+						))}
+					</ol>
+				</section>
+			);
 		case "choices":
 			return <ChoicesBlock block={block} onAsk={onAsk} />;
 	}

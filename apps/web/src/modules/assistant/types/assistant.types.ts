@@ -27,6 +27,10 @@ export type AssistantBlock =
 			href?: string;
 	  }
 	| {
+			type: "sources";
+			items: Array<{ cite: number; title: string; section?: string; excerpt: string }>;
+	  }
+	| {
 			type: "choices";
 			title: string;
 			options: Array<{ label: string; detail: string; prompt: string; likely?: boolean }>;
@@ -43,7 +47,7 @@ export type AssistantTurn = {
 
 export type AssistantStatus = {
 	ok: boolean;
-	reason: "not_configured" | "turned_off" | null;
+	reason: "not_configured" | "turned_off" | "turned_off_for_you" | null;
 	model?: string;
 	tools: string[];
 };
@@ -83,4 +87,48 @@ export type TodayItem = {
 	detail: string;
 	action: { label: string; href: string };
 	ask?: string;
+};
+
+/** One server-sent event from `ask/stream`. */
+export type AssistantStreamEvent =
+	| { type: "status"; text: string }
+	| { type: "text"; delta: string }
+	| { type: "reset" }
+	| { type: "turn"; conversation: { id: string; title: string }; turn: AssistantTurn }
+	| { type: "error"; code: string; message: string };
+
+/** What the screen shows while an answer is on its way. */
+export type LiveAnswer = { text: string; status: string | null };
+
+export type AiSettings = {
+	configured: boolean;
+	aiEnabled: boolean;
+	dailyLimit: number | null;
+	defaultDailyLimit: number;
+	members: Array<{
+		membershipId: string;
+		name: string;
+		role: string;
+		aiEnabled: boolean;
+		questionsToday: number;
+	}>;
+};
+
+export type DocumentKind = "handbook" | "fee_policy" | "syllabus" | "policy" | "other";
+export type DocumentAudience = "staff" | "leadership";
+
+export type SchoolDocument = {
+	id: string;
+	title: string;
+	kind: DocumentKind;
+	audience: DocumentAudience;
+	passages: number;
+	createdAt: string;
+};
+
+export type NewSchoolDocument = {
+	title: string;
+	kind: DocumentKind;
+	audience: DocumentAudience;
+	body: string;
 };

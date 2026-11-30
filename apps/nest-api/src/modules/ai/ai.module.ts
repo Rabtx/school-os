@@ -19,6 +19,8 @@ import { AiController } from './ai.controller';
 import { AiService } from './ai.service';
 import { AssistantRegistry } from './assistant/assistant.registry';
 import { AssistantRepository } from './assistant/assistant.repository';
+import { AiSettingsRepository } from './assistant/ai-settings.repository';
+import { AiSettingsService } from './assistant/ai-settings.service';
 import { AssistantService } from './assistant/assistant.service';
 import { TodayService } from './assistant/today.service';
 import { AcademicsTools } from './assistant/tools/academics.tools';
@@ -27,6 +29,9 @@ import { CourseworkTools } from './assistant/tools/coursework.tools';
 import { SchoolTools } from './assistant/tools/school.tools';
 import { StudentsTools } from './assistant/tools/students.tools';
 import { claudeClientProvider } from './claude.client';
+import { DocumentsRepository } from './documents/documents.repository';
+import { DocumentsService } from './documents/documents.service';
+import { DocumentsTools } from './assistant/tools/documents.tools';
 
 @Module({
 	imports: [
@@ -59,6 +64,11 @@ import { claudeClientProvider } from './claude.client';
 		AcademicsTools,
 		CourseworkTools,
 		CommunicationTools,
+		DocumentsTools,
+		DocumentsRepository,
+		DocumentsService,
+		AiSettingsRepository,
+		AiSettingsService,
 	],
 	exports: [AiService],
 })

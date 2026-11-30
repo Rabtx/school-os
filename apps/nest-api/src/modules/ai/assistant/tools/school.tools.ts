@@ -29,6 +29,7 @@ export class SchoolTools {
 	private overview() {
 		return readTool({
 			name: 'school_today',
+			status: 'Checking today…',
 			audience: 'leadership',
 			description:
 				"Today's attendance across the school (present, absent, late, the rate) and how many requests wait for a decision. Use it for 'how is today going' questions.",
@@ -82,6 +83,7 @@ export class SchoolTools {
 	private attendanceReport() {
 		return readTool({
 			name: 'attendance_report',
+			status: 'Checking attendance…',
 			audience: 'leadership',
 			description:
 				'Attendance for a week, month or year: the rate, each class, and the students who need follow-up (3+ absences or 4+ late arrivals). Use it for "who was absent most", "which class is worst" and trend questions.',
@@ -193,6 +195,7 @@ export class SchoolTools {
 			.strict();
 		return writeTool({
 			name: 'decide_request',
+			status: 'Preparing the decision…',
 			audience: 'leadership',
 			description:
 				'Propose approving or declining one waiting request. The person sees the request and confirms; only then is it decided. Declining needs a short reason the requester will read.',
@@ -247,6 +250,7 @@ export class SchoolTools {
 	private approvalsWaiting() {
 		return readTool({
 			name: 'approvals_waiting',
+			status: 'Checking approvals…',
 			audience: 'leadership',
 			description:
 				'Requests waiting for a decision (leave, attendance and marks changes, notices), with their ids for decide_request.',

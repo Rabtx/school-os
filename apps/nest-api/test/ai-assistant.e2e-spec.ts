@@ -2,6 +2,7 @@ import 'dotenv/config';
 
 import { randomUUID } from 'node:crypto';
 import Anthropic from '@anthropic-ai/sdk';
+import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -19,6 +20,7 @@ import {
 	guardians,
 	memberships,
 	messages,
+	notices,
 	sections,
 	studentGuardians,
 	students,
@@ -28,8 +30,64 @@ import {
 } from '@/database/schema';
 import { AssistantService } from '@/modules/ai/assistant/assistant.service';
 import { CLAUDE_CLIENT } from '@/modules/ai/claude.client';
+import { AiSettingsService } from '@/modules/ai/assistant/ai-settings.service';
+import { DocumentsService } from '@/modules/ai/documents/documents.service';
 
 type Sent = { body: Record<string, unknown>; headers: Headers };
+
+/** The same reply as the API streams it: start, each block in pieces, stop. */
+function asEventStream(reply: Record<string, unknown>): string {
+	const events: Array<Record<string, unknown>> = [];
+	const {
+		content,
+		stop_reason: stopReason,
+		usage,
+		...rest
+	} = reply as {
+		content: Array<Record<string, unknown>>;
+		stop_reason: string;
+		usage: Record<string, number>;
+	};
+	events.push({
+		type: 'message_start',
+		message: { ...rest, content: [], stop_reason: null, usage: { ...usage, output_tokens: 1 } },
+	});
+	content.forEach((block, index) => {
+		if (block.type === 'text') {
+			events.push({
+				type: 'content_block_start',
+				index,
+				content_block: { type: 'text', text: '' },
+			});
+			for (const piece of String(block.text).match(/.{1,12}/gs) ?? []) {
+				events.push({
+					type: 'content_block_delta',
+					index,
+					delta: { type: 'text_delta', text: piece },
+				});
+			}
+		} else {
+			events.push({
+				type: 'content_block_start',
+				index,
+				content_block: { ...block, input: {} },
+			});
+			events.push({
+				type: 'content_block_delta',
+				index,
+				delta: { type: 'input_json_delta', partial_json: JSON.stringify(block.input) },
+			});
+		}
+		events.push({ type: 'content_block_stop', index });
+	});
+	events.push({
+		type: 'message_delta',
+		delta: { stop_reason: stopReason, stop_sequence: null },
+		usage: { output_tokens: usage.output_tokens },
+	});
+	events.push({ type: 'message_stop' });
+	return events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join('');
+}
 
 /** A Claude client that replays scripted replies and keeps every request it was sent. */
 function scriptedClaude() {
@@ -45,6 +103,12 @@ function scriptedClaude() {
 			});
 			const reply = replies.shift();
 			if (!reply) throw new Error('No scripted reply left');
+			if (sent.at(-1)?.body.stream === true) {
+				return new Response(asEventStream(reply), {
+					status: 200,
+					headers: { 'content-type': 'text/event-stream', 'request-id': `req_${sent.length}` },
+				});
+			}
 			return new Response(JSON.stringify(reply), {
 				status: 200,
 				headers: { 'content-type': 'application/json', 'request-id': `req_${sent.length}` },
@@ -77,6 +141,14 @@ function scriptedClaude() {
 				'tool_use',
 			),
 		answer: (text: string) => message([{ type: 'text', text }], 'end_turn'),
+		textThenTool: (text: string, name: string, input: unknown) =>
+			message(
+				[
+					{ type: 'text', text },
+					{ type: 'tool_use', id: `toolu_${randomUUID().slice(0, 8)}`, name, input },
+				],
+				'tool_use',
+			),
 		refuse: () => message([], 'refusal'),
 	};
 }
@@ -86,6 +158,7 @@ describe('AI assistant (e2e, scripted model)', () => {
 	let database: DatabaseService;
 	let assistant: AssistantService;
 	let close: () => Promise<void>;
+	let app: INestApplication;
 	const emails: string[] = [];
 	const userIds: Record<string, string> = {};
 	let tenantId = '';
@@ -114,7 +187,7 @@ describe('AI assistant (e2e, scripted model)', () => {
 			.overrideProvider(CLAUDE_CLIENT)
 			.useValue(claude.client)
 			.compile();
-		const app = moduleRef.createNestApplication();
+		app = moduleRef.createNestApplication();
 		await app.init();
 		close = () => app.close();
 		database = app.get(DatabaseService);
@@ -393,6 +466,151 @@ describe('AI assistant (e2e, scripted model)', () => {
 		expect(JSON.stringify(claude.sent.at(-1)!.body.messages)).toContain(
 			'No class called 9-Z. Classes: 7-B',
 		);
+	});
+
+	it('streams the answer word by word, saying what it checks and clearing text before tools', async () => {
+		// Text before a tool call is thinking aloud; the screen clears it when the tool starts.
+		claude.textThenTool('Let me look.', 'find_students', { query: 'saad' });
+		claude.answer('Saad Javed is in 7-B.');
+		const events: Array<{ type: string; text?: string; delta?: string }> = [];
+		claude.sent.length = 0;
+		const result = await assistant.ask(
+			userIds.principal!,
+			tenantId,
+			{ question: 'Which class is Saad in?' },
+			new Date(),
+			(event) => events.push(event as { type: string }),
+		);
+		expect(claude.sent.every((request) => request.body.stream === true)).toBe(true);
+		const tools = (claude.sent[0]!.body.tools as Array<{ eager_input_streaming?: boolean }>) ?? [];
+		expect(tools.every((tool) => tool.eager_input_streaming === true)).toBe(true);
+		expect(events.filter((event) => event.type === 'status').map((event) => event.text)).toEqual([
+			'Finding students…',
+		]);
+		const lastReset = events.map((event) => event.type).lastIndexOf('reset');
+		const finalText = events
+			.slice(lastReset + 1)
+			.filter((event) => event.type === 'text')
+			.map((event) => event.delta)
+			.join('');
+		expect(finalText).toBe('Saad Javed is in 7-B.');
+		expect(result.turn.answer).toBe('Saad Javed is in 7-B.');
+		expect(result.turn.blocks[0]).toMatchObject({ type: 'table' });
+	});
+
+	it("answers policy questions from school documents, citing them, within each reader's access", async () => {
+		const documents = app.get(DocumentsService);
+		await documents.create(userIds.principal!, tenantId, {
+			title: 'Parent handbook',
+			kind: 'handbook',
+			audience: 'staff',
+			body: '# Fees\n\nFees are due by the 10th of each month. A late fee of Rs 500 is added after that.\n\n# Uniform\n\nWhite shirt and grey trousers. Sports kit on Fridays.',
+		});
+		await documents.create(userIds.principal!, tenantId, {
+			title: 'Leadership notes',
+			kind: 'policy',
+			audience: 'leadership',
+			body: 'Fee waivers:\n\nThe principal may waive late fees for families in hardship.',
+		});
+		await expect(
+			documents.create(userIds.teacher!, tenantId, {
+				title: 'Mine',
+				kind: 'other',
+				audience: 'staff',
+				body: 'A teacher cannot add school documents to the assistant.',
+			}),
+		).rejects.toMatchObject({ response: { code: 'DOCUMENTS_FORBIDDEN' } });
+
+		expect(
+			(await documents.search(userIds.principal!, tenantId, 'late fee waiver')).map((p) => p.title),
+		).toEqual(expect.arrayContaining(['Parent handbook', 'Leadership notes']));
+		const forTeacher = await documents.search(userIds.teacher!, tenantId, 'late fee waiver');
+		expect(forTeacher.map((p) => p.title)).toEqual(['Parent handbook']);
+		expect(await documents.search(userIds.teacher!, tenantId, 'the a')).toEqual([]);
+
+		claude.callTool('search_school_documents', { query: 'late fee' });
+		claude.answer('Fees are due by the 10th; after that a Rs 500 late fee is added [1].');
+		const { turn } = await assistant.ask(userIds.teacher!, tenantId, {
+			question: 'What is the late fee?',
+		});
+		expect(turn.blocks[0]).toMatchObject({
+			type: 'sources',
+			items: [{ cite: 1, title: 'Parent handbook', section: 'Fees' }],
+		});
+		expect(JSON.stringify(claude.sent.at(-1)!.body.messages)).not.toContain('hardship');
+		expect((await documents.list(userIds.teacher!, tenantId)).documents).toHaveLength(1);
+	});
+
+	it('learns from drafts staff rewrote before sending', async () => {
+		claude.callTool('draft_notice', {
+			title: 'Holiday',
+			body: 'School closed Friday.',
+			audience: 'all_parents',
+		});
+		claude.answer('A notice is ready for you to check.');
+		const { turn } = await assistant.ask(userIds.principal!, tenantId, {
+			question: 'Tell parents school is closed Friday',
+		});
+		const proposal = turn.blocks.find((block) => block.type === 'proposal') as { actionId: string };
+		await assistant.confirmAction(userIds.principal!, tenantId, proposal.actionId);
+		const [draft] = await database.db
+			.select()
+			.from(notices)
+			.where(and(eq(notices.tenantId, tenantId), eq(notices.title, 'Holiday')));
+		await database.db
+			.update(notices)
+			.set({
+				status: 'sent',
+				sentAt: new Date(),
+				body: 'Dear parents, the school will be closed this Friday for the public holiday.',
+			})
+			.where(eq(notices.id, draft!.id));
+
+		claude.callTool('writing_examples', {});
+		claude.answer('Noted.');
+		await assistant.ask(userIds.principal!, tenantId, { question: 'Draft another notice' });
+		const seen = JSON.stringify(claude.sent.at(-1)!.body.messages);
+		expect(seen).toContain('School closed Friday.');
+		expect(seen).toContain('Dear parents, the school will be closed this Friday');
+	});
+
+	it('lets leadership turn it off for one person and set the daily limit', async () => {
+		const settings = app.get(AiSettingsService);
+		await expect(settings.get(userIds.teacher!, tenantId)).rejects.toMatchObject({
+			response: { code: 'AI_SETTINGS_FORBIDDEN' },
+		});
+		const before = await settings.get(userIds.principal!, tenantId);
+		const teacher = before.members.find((member) => member.role === 'teacher')!;
+		expect(teacher).toMatchObject({ aiEnabled: true });
+		expect(
+			before.members.find((member) => member.role === 'principal')!.questionsToday,
+		).toBeGreaterThan(0);
+		expect(before.members.map((member) => member.role)).not.toContain('parent');
+
+		await settings.updateMember(userIds.principal!, tenantId, teacher.membershipId, {
+			aiEnabled: false,
+		});
+		await expect(
+			assistant.ask(userIds.teacher!, tenantId, { question: 'Hi' }),
+		).rejects.toMatchObject({
+			response: { code: 'AI_TURNED_OFF_FOR_YOU' },
+		});
+		expect(await assistant.status(userIds.teacher!, tenantId)).toMatchObject({
+			reason: 'turned_off_for_you',
+		});
+		await settings.updateMember(userIds.principal!, tenantId, teacher.membershipId, {
+			aiEnabled: true,
+		});
+
+		const used = before.members.find((member) => member.role === 'principal')!.questionsToday;
+		await settings.update(userIds.principal!, tenantId, { dailyLimit: used });
+		await expect(
+			assistant.ask(userIds.principal!, tenantId, { question: 'Hi' }),
+		).rejects.toMatchObject({
+			response: { code: 'AI_DAILY_LIMIT' },
+		});
+		const after = await settings.update(userIds.principal!, tenantId, { dailyLimit: null });
+		expect(after).toMatchObject({ dailyLimit: null, aiEnabled: true });
 	});
 
 	it('stays off when the school turns it off, and lets a proposal be cancelled', async () => {
