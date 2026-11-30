@@ -22,6 +22,8 @@ const UNAVAILABLE: Record<NonNullable<AssistantStatus["reason"]>, string> = {
 	not_configured:
 		"The assistant is not set up yet. Ask your School OS administrator to add the AI key.",
 	turned_off: "Your school has turned the assistant off. Every screen still works as usual.",
+	turned_off_for_you:
+		"Your school has turned the assistant off for your account. Every screen still works as usual.",
 };
 
 /**

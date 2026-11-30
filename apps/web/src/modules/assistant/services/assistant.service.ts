@@ -6,7 +6,10 @@ import type {
 	AssistantConversationSummary,
 	AssistantStatus,
 	AssistantStreamEvent,
+	AiSettings,
 	AssistantTurn,
+	NewSchoolDocument,
+	SchoolDocument,
 	TodayItem,
 } from "../types/assistant.types";
 
@@ -53,4 +56,27 @@ export const assistantService = {
 			{},
 			{ accessToken },
 		),
+	settings: (accessToken: string, tenantId: string) =>
+		apiClient.get<AiSettings>(`${base(tenantId)}/settings`, { accessToken }),
+	updateSettings: (
+		accessToken: string,
+		tenantId: string,
+		input: { aiEnabled?: boolean; dailyLimit?: number | null },
+	) => apiClient.put<AiSettings>(`${base(tenantId)}/settings`, input, { accessToken }),
+	updateMember: (accessToken: string, tenantId: string, membershipId: string, aiEnabled: boolean) =>
+		apiClient.put<{ membershipId: string; aiEnabled: boolean }>(
+			`${base(tenantId)}/settings/members/${membershipId}`,
+			{ aiEnabled },
+			{ accessToken },
+		),
+	documents: (accessToken: string, tenantId: string) =>
+		apiClient.get<{ documents: SchoolDocument[] }>(`${base(tenantId)}/documents`, { accessToken }),
+	addDocument: (accessToken: string, tenantId: string, input: NewSchoolDocument) =>
+		apiClient.post<{ id: string; title: string; passages: number }>(
+			`${base(tenantId)}/documents`,
+			input,
+			{ accessToken },
+		),
+	removeDocument: (accessToken: string, tenantId: string, documentId: string) =>
+		apiClient.delete<void>(`${base(tenantId)}/documents/${documentId}`, { accessToken }),
 };

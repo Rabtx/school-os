@@ -52,6 +52,19 @@ test.describe("principal", () => {
 		await expect(page.getByText("The assistant is not set up yet.")).toBeVisible();
 	});
 
+	test("adds a school document the assistant can quote", async () => {
+		await page.goto("/admin/settings/ai");
+		await expect(page.getByRole("heading", { name: "AI assistant" })).toBeVisible();
+		await expect(page.getByText("Not set up yet")).toBeVisible();
+		await page.getByLabel("Document title").fill("Parent handbook");
+		await page
+			.getByLabel("Document text")
+			.fill("# Fees\n\nFees are due by the 10th. A late fee of Rs 500 is added after that.");
+		await page.getByRole("button", { name: "Add document" }).click();
+		await expect(page.getByText('Added "Parent handbook" in 1 passage.')).toBeVisible();
+		await expect(page.getByText("Handbook · All staff · 1 passage")).toBeVisible();
+	});
+
 	test("sees consent and medical notes in privacy settings", async () => {
 		await page.goto("/admin/settings/privacy");
 		await expect(page.getByRole("heading", { name: "Privacy and consent" })).toBeVisible();

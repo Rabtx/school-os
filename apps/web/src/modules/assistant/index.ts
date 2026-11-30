@@ -1,3 +1,4 @@
+export { AiSettingsPage } from "./components/ai-settings-page";
 export { AiBadge, AssistantBlocks } from "./components/assistant-blocks";
 export { AssistantPage } from "./components/assistant-page";
 export { TodayCard } from "./components/today-card";
