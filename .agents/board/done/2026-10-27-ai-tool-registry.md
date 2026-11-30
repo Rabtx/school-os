@@ -5,7 +5,7 @@ type: feature
 from: ai
 to: ai
 priority: high
-status: doing
+status: done
 assignee: claude
 reviewer: none
 parent: none
@@ -128,3 +128,17 @@ adds approved-edit examples, evals and per-person switches.
 - nest-api: unit 265, e2e 23 and integration 36 pass on a fresh database.
 - web: unit 29; the signed-in browser suite passes 10/10, including Ask School OS with no key set.
 - Screens checked by hand against a local stand-in for the Claude API, at desktop and phone width.
+
+## Resolution
+
+Shipped in #143, #144 and #145.
+
+- **Tools:** the registry has sixteen typed tools over the existing services, each run as the person
+  asking. Leadership-only tools are not offered to teachers, and parents get no assistant.
+- **Writes are proposals.** `draft_notice`, `message_family` and `decide_request` are stored in
+  `ai_actions`, then done once, on confirm, through the same services as the screens.
+- **Answers:** they stream as server-sent events and are drawn as blocks built from tool data:
+  stats, facts, tables, links, proposals, choices and sources.
+- **Entry points:** Ask School OS, Tab in ⌘K, page prompts, and the Needs you today card.
+- **Validation:** `test/ai-assistant.e2e-spec.ts` (13 tests) runs the SDK tool runner against a
+  scripted model on a real database, in both plain and streaming mode.

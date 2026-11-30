@@ -5,19 +5,46 @@ description: How the in-app assistant answers from the school's own records, pro
 
 ## What it does
 
-Staff ask questions about their school in their own words, in English or Urdu. The assistant answers with:
+Staff ask questions about their school in their own words, in English or Urdu. The answer streams
+in word by word, with a line saying what the assistant is checking while it works. It ends as:
 - a short line of text;
 - cards drawn from the school's records: numbers, fact rows, tables that link to the record, buttons
-  to the right screen.
+  to the right screen;
+- the passages of school documents it quoted, numbered as cited.
 
-It is available in three places:
+It is available in four places:
 
 - **Ask School OS** (`/admin/ai`): the central chat. Each person's conversations are kept, and only
   they can see them.
 - **Command search** (⌘K or Ctrl+K): type a question and press Tab. The answer appears in the
   palette, about the page you are on.
-- **On every page**: with the palette empty, it offers questions that fit the page you are on
-  (attendance, students, homework, tests, notices, approvals).
+- **On every page**: with the palette empty, it offers questions that fit the page you are on.
+- **Needs you today** on the principal and teacher dashboards. It lists the few things that need the
+  person now:
+  - requests waiting;
+  - today's roll call;
+  - attendance follow-ups;
+  - tests waiting for marks;
+  - homework due soon;
+  - unsent notice drafts;
+  - a teacher's lessons.
+
+  It is built from records without a model call, so it works with AI off. When AI is on, each item
+  has an **Ask** button.
+
+## What it can do
+
+| Area | Tools |
+| --- | --- |
+| Today and attendance | `school_today`, `attendance_report` |
+| Students | `find_students`, `student_record`, `student_marks` |
+| Classes | `class_marks`, `class_timetable`, `my_day` |
+| Coursework | `list_homework`, `list_tests` |
+| Notices and messages | `list_notices`, `writing_examples`, `draft_notice`*, `message_family`* |
+| Approvals | `approvals_waiting`, `decide_request`* |
+| School documents | `search_school_documents` |
+
+\* Proposes only; the person confirms.
 
 ## How it stays safe
 
@@ -42,9 +69,47 @@ Set these on the Nest API:
 | `ANTHROPIC_API_KEY` | none | Turns the assistant on. Without it the page says it is not set up. |
 | `AI_MODEL` | `claude-opus-5-5` | The Claude model. |
 | `AI_EFFORT` | `medium` | How hard the model thinks: `low`, `medium`, `high`, `xhigh` or `max`. |
-| `AI_DAILY_TURNS_PER_PERSON` | `200` | Questions per person per day. |
+| `AI_DAILY_TURNS_PER_PERSON` | `200` | Questions per person per day, unless the school sets its own. |
 
-Schools switch it off with `tenant_settings.ai_enabled`.
+Leadership controls the rest under **Settings → AI assistant**:
+- the assistant on or off for the school;
+- the daily limit;
+- a switch for each staff member, with how many questions they asked today;
+- the school's documents.
+
+## School documents
+
+Leadership pastes a document's text, or loads a `.txt` or `.md` file. The assistant then answers
+rule and policy questions from it and cites the passages it used, such as the handbook, fee policy,
+syllabus or leave policy.
+
+- The text is split into passages under its headings (`# Fees`, or a short line ending in `:`).
+- Every passage carries the school and an audience: **All staff** or **Leadership only**.
+- Every search filters by both, so a teacher never sees a leadership-only passage.
+- Search uses Postgres full-text search (a generated `tsvector` with a GIN index).
+- Embeddings (`pgvector`) can come later without changing the tool. They need an embeddings provider
+  key.
+
+## Memory
+
+When someone confirms a drafted notice, the draft is kept (`ai_examples`). Before it drafts a new
+notice or message, the assistant reads `writing_examples`:
+- the school's latest sent notices;
+- its earlier drafts that staff rewrote before sending.
+
+So it learns the school's tone and corrections.
+
+## Evals
+
+`bun run ai:eval` (in `apps/nest-api`) asks ten real questions as the seeded principal. It uses a
+real key and the demo database. For each answer it checks:
+- that the right tools were used;
+- that no forbidden tool was used;
+- that a proposal was made when one was expected, and not otherwise;
+- that every number in the answer appears in what the tools returned, so nothing is invented.
+
+It cancels any proposals it made, prints PASS or FAIL per case, and writes `ai-eval-report.json`.
+Add a case whenever the assistant gets something wrong.
 
 ## Adding a tool
 
