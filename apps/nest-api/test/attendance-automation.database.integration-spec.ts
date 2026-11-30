@@ -274,7 +274,7 @@ describe('attendance rules on a schedule (database)', () => {
 			.select()
 			.from(messages)
 			.where(and(eq(messages.tenantId, tenantId), eq(messages.kind, 'absence_alert')));
-		const planned = await delivery.planForMessage(alert!.id);
+		const planned = await delivery.planForMessage(alert!.id, at('09:55'));
 		expect(planned).toHaveLength(1);
 		expect(planned[0]).toMatchObject({ template: 'absence_alert', status: 'queued' });
 		expect(planned[0]?.templateParams).toEqual(['Automation School', 'Saad', '9:00 AM']);

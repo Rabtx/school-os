@@ -54,7 +54,7 @@ export class DeliveryService {
 	) {}
 
 	/** Outbox: a staff member wrote to a family, or the attendance rules sent an absence alert. */
-	async planForMessage(messageId: string) {
+	async planForMessage(messageId: string, now = new Date()) {
 		const message = await this.deliveries.findMessageForDelivery(messageId);
 		if (!message || message.direction !== 'to_family') return [];
 		const school = await this.deliveries.findSchoolName(message.tenantId);
@@ -70,7 +70,7 @@ export class DeliveryService {
 				message.tenantId,
 				'message',
 				message.messageId,
-				new Date(),
+				now,
 				'absence_alert',
 				[school, message.studentFirstName, time],
 				[recipient],
@@ -80,7 +80,7 @@ export class DeliveryService {
 			message.tenantId,
 			'message',
 			message.messageId,
-			new Date(),
+			now,
 			'school_message',
 			[school, message.studentFirstName, message.body],
 			[recipient],
