@@ -1,5 +1,16 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { signInAsPrincipal } from "./helpers";
+
+/** The list asks the API for one page, renders, and has nothing older to offer on a new school. */
+async function expectPagedList(page: Page, path: string, title: string) {
+	const list = page.waitForResponse(
+		(response) => /\/(homework|assessments)\?limit=100/.test(response.url()) && response.ok(),
+	);
+	await page.goto(path);
+	await list;
+	await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+	await expect(page.getByRole("button", { name: "Load older" })).toHaveCount(0);
+}
 
 test.describe("principal", () => {
 	test.beforeEach(async ({ page }) => {
@@ -16,19 +27,12 @@ test.describe("principal", () => {
 		await expect(page.getByText("No absence alerts on this day")).toBeVisible();
 	});
 
-	test("opens the paged homework and tests lists", async ({ page }) => {
-		for (const [path, title] of [
-			["/admin/homework", "Homework"],
-			["/admin/assessments", "Tests & exams"],
-		] as const) {
-			const list = page.waitForResponse(
-				(response) => /\/(homework|assessments)\?limit=100/.test(response.url()) && response.ok(),
-			);
-			await page.goto(path);
-			await list;
-			await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
-			await expect(page.getByRole("button", { name: "Load older" })).toHaveCount(0);
-		}
+	test("opens the paged homework list", async ({ page }) => {
+		await expectPagedList(page, "/admin/homework", "Homework");
+	});
+
+	test("opens the paged tests list", async ({ page }) => {
+		await expectPagedList(page, "/admin/assessments", "Tests & exams");
 	});
 
 	test("sees consent and medical notes in privacy settings", async ({ page }) => {
