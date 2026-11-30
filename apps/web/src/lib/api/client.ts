@@ -54,7 +54,64 @@ export const apiClient = {
 	delete<T>(path: string, options?: ApiRequestOptions): Promise<T> {
 		return request<T>(path, { ...options, method: "DELETE" });
 	},
+	/**
+	 * POSTs and reads a server-sent event stream, calling `onEvent` with each `data:` payload as it
+	 * arrives. A failure before the stream starts throws the same `ApiError` as other calls.
+	 */
+	async stream<E>(
+		path: string,
+		body: unknown,
+		options: ApiRequestOptions & { onEvent: (event: E) => void },
+	): Promise<void> {
+		const { accessToken, onEvent, ...init } = options;
+		const headers = new Headers(init.headers);
+		headers.set("Content-Type", "application/json");
+		headers.set("Accept", "text/event-stream");
+		headers.set("X-Requested-With", "XMLHttpRequest");
+		if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
+		const response = await fetch(`${apiOrigin}${apiPrefix}${normalizePath(path)}`, {
+			...init,
+			method: "POST",
+			body: JSON.stringify(body),
+			headers,
+			credentials: "include",
+		});
+		if (!response.ok || !response.body) {
+			throw await toApiError(response);
+		}
+		const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+		let buffer = "";
+		for (;;) {
+			// oxlint-disable-next-line no-await-in-loop -- a stream is read one chunk at a time
+			const { value, done } = await reader.read();
+			if (done) break;
+			buffer += value;
+			let boundary = buffer.indexOf("\n\n");
+			while (boundary !== -1) {
+				const chunk = buffer.slice(0, boundary);
+				buffer = buffer.slice(boundary + 2);
+				const data = chunk
+					.split("\n")
+					.filter((line) => line.startsWith("data:"))
+					.map((line) => line.slice(5).trimStart())
+					.join("\n");
+				if (data) onEvent(JSON.parse(data) as E);
+				boundary = buffer.indexOf("\n\n");
+			}
+		}
+	},
 };
+
+async function toApiError(response: Response): Promise<ApiError> {
+	const failure = (await response.json().catch(() => ({}))) as ApiFailure;
+	const message =
+		typeof failure.message === "string" ? failure.message : response.statusText || "Request failed";
+	const withDetail =
+		typeof failure.detail === "string" && failure.detail.length > 0
+			? `${message} (${failure.detail})`
+			: message;
+	return new ApiError(withDetail, response.status, failure.code, failure.errors, failure.detail);
+}
 
 export function getApiOrigin(): string {
 	return apiOrigin;

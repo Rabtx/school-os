@@ -205,7 +205,7 @@ export function AssistantPage() {
 						{turns.map((turn) => (
 							<AssistantTurnView key={turn.id} turn={turn} tenantId={tenantId} onAsk={send} />
 						))}
-						{pending ? <AssistantThinking question={pending} /> : null}
+						{pending ? <AssistantThinking question={pending} live={ask.live} /> : null}
 						<div ref={endRef} />
 					</div>
 				</div>

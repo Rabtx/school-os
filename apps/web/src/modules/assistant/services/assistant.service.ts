@@ -5,6 +5,7 @@ import type {
 	AskResult,
 	AssistantConversationSummary,
 	AssistantStatus,
+	AssistantStreamEvent,
 	AssistantTurn,
 	TodayItem,
 } from "../types/assistant.types";
@@ -16,6 +17,16 @@ export const assistantService = {
 		apiClient.get<AssistantStatus>(`${base(tenantId)}/status`, { accessToken }),
 	today: (accessToken: string, tenantId: string) =>
 		apiClient.get<{ date: string; items: TodayItem[] }>(`${base(tenantId)}/today`, { accessToken }),
+	askStream: (
+		accessToken: string,
+		tenantId: string,
+		input: AskInput,
+		onEvent: (event: AssistantStreamEvent) => void,
+	) =>
+		apiClient.stream<AssistantStreamEvent>(`${base(tenantId)}/ask/stream`, input, {
+			accessToken,
+			onEvent,
+		}),
 	ask: (accessToken: string, tenantId: string, input: AskInput) =>
 		apiClient.post<AskResult>(`${base(tenantId)}/ask`, input, { accessToken }),
 	conversations: (accessToken: string, tenantId: string) =>

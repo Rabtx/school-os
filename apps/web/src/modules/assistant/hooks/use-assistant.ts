@@ -1,10 +1,11 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useState } from "react";
 import { requireToken } from "@/lib/api/require-token";
 import { useAuth } from "@/modules/auth/context/auth-context";
 import { assistantService } from "../services/assistant.service";
-import type { AskInput } from "../types/assistant.types";
+import type { AskInput, AskResult, LiveAnswer } from "../types/assistant.types";
 
 export const assistantKeys = {
 	all: (tenantId: string) => ["assistant", tenantId] as const,
@@ -63,15 +64,61 @@ export function useAssistantConversationQuery(
 	});
 }
 
+type AskCallbacks = {
+	onSuccess?: (result: AskResult) => void;
+	onError?: (error: unknown) => void;
+	onSettled?: () => void;
+};
+
+/**
+ * Asks the assistant and streams the answer: `live` holds the words so far, or what it is checking.
+ * Shaped like a mutation (`mutate`, `isPending`) so screens use it the same way.
+ */
 export function useAskAssistantMutation(tenantId: string | null) {
 	const { token } = useAuth();
 	const queryClient = useQueryClient();
-	return useMutation({
-		mutationFn: (input: AskInput) =>
-			assistantService.ask(requireToken(token), tenantId ?? "", input),
-		onSuccess: () =>
-			queryClient.invalidateQueries({ queryKey: assistantKeys.conversations(tenantId ?? "") }),
-	});
+	const [isPending, setPending] = useState(false);
+	const [live, setLive] = useState<LiveAnswer | null>(null);
+
+	const mutate = useCallback(
+		(input: AskInput, callbacks: AskCallbacks = {}) => {
+			setPending(true);
+			setLive({ text: "", status: null });
+			let result: AskResult | null = null;
+			let failure: string | null = null;
+			assistantService
+				.askStream(requireToken(token), tenantId ?? "", input, (event) => {
+					if (event.type === "text") {
+						setLive((current) => ({ text: (current?.text ?? "") + event.delta, status: null }));
+					} else if (event.type === "status") {
+						setLive({ text: "", status: event.text });
+					} else if (event.type === "reset") {
+						setLive({ text: "", status: null });
+					} else if (event.type === "turn") {
+						result = { conversation: event.conversation, turn: event.turn };
+					} else {
+						failure = event.message;
+					}
+				})
+				.then(() => {
+					if (failure) throw new Error(failure);
+					if (!result) throw new Error("The answer did not finish. Try again.");
+					void queryClient.invalidateQueries({
+						queryKey: assistantKeys.conversations(tenantId ?? ""),
+					});
+					callbacks.onSuccess?.(result);
+				})
+				.catch((error: unknown) => callbacks.onError?.(error))
+				.finally(() => {
+					setPending(false);
+					setLive(null);
+					callbacks.onSettled?.();
+				});
+		},
+		[queryClient, tenantId, token],
+	);
+
+	return { mutate, isPending, live };
 }
 
 export function useArchiveConversationMutation(tenantId: string | null) {

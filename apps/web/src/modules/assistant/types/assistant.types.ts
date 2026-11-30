@@ -84,3 +84,14 @@ export type TodayItem = {
 	action: { label: string; href: string };
 	ask?: string;
 };
+
+/** One server-sent event from `ask/stream`. */
+export type AssistantStreamEvent =
+	| { type: "status"; text: string }
+	| { type: "text"; delta: string }
+	| { type: "reset" }
+	| { type: "turn"; conversation: { id: string; title: string }; turn: AssistantTurn }
+	| { type: "error"; code: string; message: string };
+
+/** What the screen shows while an answer is on its way. */
+export type LiveAnswer = { text: string; status: string | null };
