@@ -6,6 +6,7 @@ import type {
 	AssistantConversationSummary,
 	AssistantStatus,
 	AssistantTurn,
+	TodayItem,
 } from "../types/assistant.types";
 
 const base = (tenantId: string) => `/tenants/${tenantId}/ai`;
@@ -13,6 +14,8 @@ const base = (tenantId: string) => `/tenants/${tenantId}/ai`;
 export const assistantService = {
 	status: (accessToken: string, tenantId: string) =>
 		apiClient.get<AssistantStatus>(`${base(tenantId)}/status`, { accessToken }),
+	today: (accessToken: string, tenantId: string) =>
+		apiClient.get<{ date: string; items: TodayItem[] }>(`${base(tenantId)}/today`, { accessToken }),
 	ask: (accessToken: string, tenantId: string, input: AskInput) =>
 		apiClient.post<AskResult>(`${base(tenantId)}/ask`, input, { accessToken }),
 	conversations: (accessToken: string, tenantId: string) =>

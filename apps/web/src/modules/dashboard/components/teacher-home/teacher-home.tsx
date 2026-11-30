@@ -18,6 +18,7 @@ import { type TeacherDashboard, useMyTeacherDashboardQuery } from "@/modules/sta
 import { useTenantContext } from "@/modules/tenants";
 import type { TimetableClassSlot } from "@/modules/timetable";
 import { useSessionStore } from "@/store";
+import { TodayCard } from "@/modules/assistant";
 import { DashboardCard } from "../principal-home/dashboard-card";
 import { type LessonStatus, lessonStatuses, shortTime, timeUntil } from "./lesson-status";
 
@@ -74,6 +75,8 @@ export function TeacherHome() {
 				</h1>
 				<p className="text-[14px] text-dashboard-text-dim leading-5">{subtitle}</p>
 			</header>
+
+			<TodayCard />
 
 			<section
 				aria-label="Today at a glance"

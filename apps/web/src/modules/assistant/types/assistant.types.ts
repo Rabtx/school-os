@@ -75,3 +75,12 @@ export type ActionResult = {
 	summary?: string;
 	href?: string;
 };
+
+export type TodayItem = {
+	id: string;
+	tone: "good" | "warn" | "info";
+	title: string;
+	detail: string;
+	action: { label: string; href: string };
+	ask?: string;
+};
