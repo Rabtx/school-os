@@ -1,16 +1,13 @@
 import type { Student } from "@/modules/students/types/student.types";
 import type { LinkedStudent } from "../types/guardian.types";
 
-export function linkedStudentToCardStudent(
-	child: LinkedStudent,
-	tenantId: string,
-	campusId: string,
-): Student {
+/** A linked child as a student card; it carries its own campus and photo. */
+export function linkedStudentToCardStudent(child: LinkedStudent, tenantId: string): Student {
 	const now = new Date(0).toISOString();
 	return {
 		id: child.studentId,
 		tenantId,
-		campusId,
+		campusId: child.campusId,
 		studentCode: child.studentCode,
 		firstName: child.firstName,
 		lastName: child.lastName,
@@ -30,7 +27,7 @@ export function linkedStudentToCardStudent(
 		emergencyContactPhone: null,
 		admittedOn: child.admittedOn,
 		previousSchool: null,
-		photoUrl: null,
+		photoUrl: child.photoUrl,
 		status: child.status,
 		createdAt: now,
 		updatedAt: now,

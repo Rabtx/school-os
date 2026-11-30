@@ -19,18 +19,17 @@ import { ParentChildHomeworkPanel } from "./parent-child-homework-panel";
 type ChildrenView = "cards" | "list";
 
 export function MyChildrenPage() {
-	const { activeTenant, activeCampus, campuses } = useTenantContext();
+	const { activeTenant } = useTenantContext();
 	const tenantId = activeTenant?.id ?? null;
-	const campusId = activeCampus?.id ?? campuses[0]?.id ?? "";
 	const query = useMyChildrenQuery(tenantId);
 	const [view, setView] = useState<ChildrenView>("cards");
 
 	const children = useMemo(() => query.data ?? [], [query.data]);
 
 	const cardStudents = useMemo(() => {
-		if (!tenantId || !campusId) return [];
-		return children.map((child) => linkedStudentToCardStudent(child, tenantId, campusId));
-	}, [campusId, children, tenantId]);
+		if (!tenantId) return [];
+		return children.map((child) => linkedStudentToCardStudent(child, tenantId));
+	}, [children, tenantId]);
 
 	const sectionLabelByStudentId = useMemo(() => new Map<string, string>(), []);
 
@@ -137,7 +136,7 @@ export function MyChildrenPage() {
 						>
 							<div className="flex flex-col gap-4 lg:flex-row lg:items-start">
 								<StudentIdCard
-									student={linkedStudentToCardStudent(child, tenantId, campusId)}
+									student={linkedStudentToCardStudent(child, tenantId)}
 									schoolName={activeTenant?.name ?? "School"}
 									tenantId={tenantId}
 									className="mx-auto w-full max-w-[360px] shrink-0 lg:mx-0"
