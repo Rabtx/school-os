@@ -5,11 +5,16 @@ import type { MembershipRecord } from '@/database/schema';
 import type { PermissionCode } from './permission-codes';
 import { PermissionsRepository } from './permissions.repository';
 
+/**
+ * Role permissions are platform-wide and change only through migrations and seeds, so they are
+ * loaded once at boot. Anything that writes `role_permissions` at runtime must call
+ * `refreshCache()`; the long TTL is only a backstop for other API instances (audit S-37, S-44).
+ */
 @Injectable()
 export class PermissionsService implements OnModuleInit {
 	private rolePermissions = new Map<string, ReadonlySet<PermissionCode>>();
 	private cacheLoadedAt = 0;
-	private readonly cacheTtlMs = 5_000;
+	private readonly cacheTtlMs = 10 * 60_000;
 
 	constructor(private readonly permissionsRepository: PermissionsRepository) {}
 

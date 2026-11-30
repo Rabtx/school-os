@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { and, desc, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
 
-import { DatabaseService } from '@/database/database.service';
+import { type Database, DatabaseService } from '@/database/database.service';
 import {
 	assessmentRecipients,
 	assessmentResults,
@@ -49,13 +49,14 @@ export class AssessmentsRepository {
 			.innerJoin(sections, eq(sectionSubjects.sectionId, sections.id))
 			.innerJoin(subjects, eq(sectionSubjects.subjectId, subjects.id))
 			.where(and(...conditions, isNull(sections.deletedAt), isNull(subjects.deletedAt)))
-			.orderBy(desc(assessments.assessedOn), desc(assessments.createdAt));
+			.orderBy(desc(assessments.assessedOn), desc(assessments.createdAt), desc(assessments.id))
+			.limit(filters.limit + 1)
+			.offset(filters.offset);
 	}
 
+	/** One page plus a single extra row, so the caller knows whether more remain. */
 	async list(tenantId: string, filters: ListAssessmentsQuery) {
-		const query = this.buildListQuery(tenantId, filters);
-		if (!query) return [];
-		return query;
+		return (await this.buildListQuery(tenantId, filters)) ?? [];
 	}
 
 	async listForSectionSubjects(
@@ -63,9 +64,7 @@ export class AssessmentsRepository {
 		sectionSubjectIds: string[],
 		filters: ListAssessmentsQuery,
 	) {
-		const query = this.buildListQuery(tenantId, filters, sectionSubjectIds);
-		if (!query) return [];
-		return query;
+		return (await this.buildListQuery(tenantId, filters, sectionSubjectIds)) ?? [];
 	}
 
 	async listForPlanner(
@@ -147,22 +146,39 @@ export class AssessmentsRepository {
 		return row ?? null;
 	}
 
-	async create(input: typeof assessments.$inferInsert) {
-		const [row] = await this.database.db.insert(assessments).values(input).returning();
-		return row;
+	/** Creates the assessment and its selected-student recipients together. */
+	async create(input: typeof assessments.$inferInsert, recipientStudentIds: string[] = []) {
+		return this.database.db.transaction(async (transaction) => {
+			const [row] = await transaction.insert(assessments).values(input).returning();
+			if (row)
+				await this.replaceRecipients(transaction, input.tenantId, row.id, recipientStudentIds);
+			return row;
+		});
 	}
 
+	/**
+	 * Updates the assessment; when `recipientStudentIds` is given the recipient list is replaced in the
+	 * same transaction, so a failed update never leaves a half-changed audience.
+	 */
 	async update(
 		tenantId: string,
 		assessmentId: string,
 		input: Partial<typeof assessments.$inferInsert>,
+		recipientStudentIds?: string[],
 	) {
-		const [row] = await this.database.db
-			.update(assessments)
-			.set({ ...input, updatedAt: new Date() })
-			.where(and(eq(assessments.tenantId, tenantId), eq(assessments.id, assessmentId)))
-			.returning();
-		return row ?? null;
+		return this.database.db.transaction(async (transaction) => {
+			const [row] = await transaction
+				.update(assessments)
+				.set({ ...input, updatedAt: new Date() })
+				.where(and(eq(assessments.tenantId, tenantId), eq(assessments.id, assessmentId)))
+
+				.returning();
+			if (!row) return null;
+			if (recipientStudentIds) {
+				await this.replaceRecipients(transaction, tenantId, assessmentId, recipientStudentIds);
+			}
+			return row;
+		});
 	}
 
 	async listResults(tenantId: string, assessmentId: string) {
@@ -237,32 +253,45 @@ export class AssessmentsRepository {
 		return rows.map((row) => row.studentId);
 	}
 
-	async countRecipients(tenantId: string, assessmentId: string) {
-		const rows = await this.listRecipientStudentIds(tenantId, assessmentId);
-		return rows.length;
+	/** Recipient counts for many selected-student assessments in one query. */
+	async countRecipientsByAssessment(tenantId: string, assessmentIds: string[]) {
+		const counts = new Map<string, number>();
+		if (assessmentIds.length === 0) return counts;
+		const rows = await this.database.db
+			.select({
+				assessmentId: assessmentRecipients.assessmentId,
+				count: sql<number>`count(*)::int`,
+			})
+			.from(assessmentRecipients)
+			.where(
+				and(
+					eq(assessmentRecipients.tenantId, tenantId),
+					inArray(assessmentRecipients.assessmentId, assessmentIds),
+				),
+			)
+			.groupBy(assessmentRecipients.assessmentId);
+		for (const row of rows) counts.set(row.assessmentId, row.count);
+		return counts;
 	}
 
-	async syncRecipients(tenantId: string, assessmentId: string, studentIds: string[]) {
-		await this.database.db.transaction(async (transaction) => {
-			await transaction
-				.delete(assessmentRecipients)
-				.where(
-					and(
-						eq(assessmentRecipients.tenantId, tenantId),
-						eq(assessmentRecipients.assessmentId, assessmentId),
-					),
-				);
-
-			if (studentIds.length === 0) return;
-
-			await transaction.insert(assessmentRecipients).values(
-				studentIds.map((studentId) => ({
-					tenantId,
-					assessmentId,
-					studentId,
-				})),
+	private async replaceRecipients(
+		transaction: Database,
+		tenantId: string,
+		assessmentId: string,
+		studentIds: string[],
+	) {
+		await transaction
+			.delete(assessmentRecipients)
+			.where(
+				and(
+					eq(assessmentRecipients.tenantId, tenantId),
+					eq(assessmentRecipients.assessmentId, assessmentId),
+				),
 			);
-		});
+		if (studentIds.length === 0) return;
+		await transaction
+			.insert(assessmentRecipients)
+			.values(studentIds.map((studentId) => ({ tenantId, assessmentId, studentId })));
 	}
 
 	async listResultsForStudent(tenantId: string, studentId: string) {

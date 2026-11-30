@@ -23,9 +23,10 @@ export const memberships = pgTable(
 		tenantId: uuid('tenant_id')
 			.notNull()
 			.references(() => tenants.id, { onDelete: 'cascade' }),
+		/** Restrict: an account with memberships is suspended, never deleted (school history stays). */
 		userId: uuid('user_id')
 			.notNull()
-			.references(() => users.id, { onDelete: 'cascade' }),
+			.references(() => users.id, { onDelete: 'restrict' }),
 		campusId: uuid('campus_id').references(() => campuses.id, { onDelete: 'set null' }),
 		role: membershipRole('role').notNull(),
 		status: membershipStatus('status').notNull().default('active'),

@@ -55,25 +55,21 @@ export class StaffService {
 			});
 		}
 		const rows = await this.staff.listTeachers(tenantId);
-		const teachers: PublicTeacher[] = await Promise.all(
-			rows.map(async (row) => {
-				const [homeroom, assignments] = await Promise.all([
-					this.staff.listHomeroomSections(tenantId, row.membership.id),
-					this.staff.listSubjectAssignments(tenantId, row.membership.id),
-				]);
-				return {
-					membershipId: row.membership.id,
-					userId: row.user.id,
-					email: row.user.email,
-					username: row.user.username,
-					role: row.membership.role,
-					campusId: row.membership.campusId,
-					profile: toPublicStaffProfile(row.membership.id, row.profile),
-					homeroomSectionCount: homeroom.length,
-					subjectAssignmentCount: assignments.length,
-				};
-			}),
+		const load = await this.staff.countTeachingLoad(
+			tenantId,
+			rows.map((row) => row.membership.id),
 		);
+		const teachers: PublicTeacher[] = rows.map((row) => ({
+			membershipId: row.membership.id,
+			userId: row.user.id,
+			email: row.user.email,
+			username: row.user.username,
+			role: row.membership.role,
+			campusId: row.membership.campusId,
+			profile: toPublicStaffProfile(row.membership.id, row.profile),
+			homeroomSectionCount: load.get(row.membership.id)?.homeroom ?? 0,
+			subjectAssignmentCount: load.get(row.membership.id)?.subjects ?? 0,
+		}));
 		return { teachers };
 	}
 

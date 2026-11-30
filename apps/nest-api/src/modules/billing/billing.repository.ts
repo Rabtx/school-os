@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { and, desc, eq, isNotNull } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull } from 'drizzle-orm';
 
 import { DatabaseService } from '@/database/database.service';
 import {
@@ -97,6 +97,27 @@ export class BillingRepository {
 			return updated;
 		}
 
+		// No row for this provider subscription yet: reuse the user's live one for the provider
+		// rather than adding a second (S-48; `subscriptions_user_provider_live_unique`).
+		const live = await this.findLiveForUser(input.userId, input.provider);
+		if (live) {
+			const [updated] = await this.database.db
+				.update(subscriptions)
+				.set({
+					providerCustomerId: input.providerCustomerId ?? live.providerCustomerId,
+					providerSubscriptionId: input.providerSubscriptionId ?? live.providerSubscriptionId,
+					planCode: input.planCode,
+					billingInterval: input.billingInterval,
+					status: input.status,
+					currentPeriodEnd: input.currentPeriodEnd ?? live.currentPeriodEnd,
+					cancelAtPeriodEnd: input.cancelAtPeriodEnd ?? live.cancelAtPeriodEnd,
+					updatedAt: new Date(),
+				})
+				.where(eq(subscriptions.id, live.id))
+				.returning();
+			return updated;
+		}
+
 		const values: NewSubscriptionRecord = {
 			userId: input.userId,
 			provider: input.provider,
@@ -111,5 +132,20 @@ export class BillingRepository {
 
 		const [created] = await this.database.db.insert(subscriptions).values(values).returning();
 		return created;
+	}
+
+	private async findLiveForUser(userId: string, provider: PaymentProviderName) {
+		const [row] = await this.database.db
+			.select()
+			.from(subscriptions)
+			.where(
+				and(
+					eq(subscriptions.userId, userId),
+					eq(subscriptions.provider, provider),
+					inArray(subscriptions.status, ['incomplete', 'trialing', 'active', 'past_due', 'unpaid']),
+				),
+			)
+			.limit(1);
+		return row ?? null;
 	}
 }

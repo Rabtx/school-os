@@ -1,6 +1,12 @@
 "use client";
 
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+	keepPreviousData,
+	useInfiniteQuery,
+	useMutation,
+	useQuery,
+	useQueryClient,
+} from "@tanstack/react-query";
 import { requireToken } from "@/lib/api/require-token";
 import { useAuth } from "@/modules/auth/context/auth-context";
 import { homeworkQueryKeys } from "../queries/homework-query-keys";
@@ -11,25 +17,27 @@ import type {
 	HomeworkSubmissionsResponse,
 } from "../types/homework-submissions.types";
 
+/** Newest homework first, one page at a time; `data` is every loaded row. */
 export function useHomeworkListQuery(
 	tenantId: string | null,
 	filters?: { sectionSubjectId?: string; status?: string; studentId?: string },
 	enabled = true,
 ) {
 	const { token } = useAuth();
-	return useQuery({
+	return useInfiniteQuery({
 		queryKey: homeworkQueryKeys.list(
 			tenantId ?? "",
 			filters?.sectionSubjectId,
 			filters?.status,
 			filters?.studentId,
 		),
-		queryFn: () => {
+		queryFn: ({ pageParam }) => {
 			if (!tenantId) throw new Error("Tenant required");
-			return homeworkService
-				.list(requireToken(token), tenantId, filters)
-				.then((response) => response.assignments);
+			return homeworkService.list(requireToken(token), tenantId, { ...filters, offset: pageParam });
 		},
+		initialPageParam: 0,
+		getNextPageParam: (page) => page.nextOffset ?? undefined,
+		select: (data) => data.pages.flatMap((page) => page.assignments),
 		enabled: enabled && Boolean(token && tenantId),
 	});
 }

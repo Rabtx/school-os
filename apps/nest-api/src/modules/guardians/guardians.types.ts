@@ -38,6 +38,9 @@ export type PublicLinkedStudent = {
 	fullName: string;
 	status: StudentRecord['status'];
 	admittedOn: string | null;
+	/** The child's own campus, so a parent's view does not depend on a campus being picked. */
+	campusId: string;
+	photoUrl: string | null;
 	relationship: StudentGuardianRecord['relationship'];
 	isPrimary: boolean;
 };
@@ -91,6 +94,8 @@ export function toPublicLinkedStudent(input: {
 		fullName: `${input.student.firstName} ${input.student.lastName}`.trim(),
 		status: input.student.status,
 		admittedOn: input.student.admittedOn,
+		campusId: input.student.campusId,
+		photoUrl: input.student.photoUrl,
 		relationship: input.link.relationship,
 		isPrimary: input.link.isPrimary,
 	};

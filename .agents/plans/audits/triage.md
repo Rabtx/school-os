@@ -32,3 +32,9 @@ fixed in passing.
 | `query-performance` | S-21, S-22, S-23, S-30, S-34, S-37, S-44 |
 | `api-validation` | S-14, S-20, S-29, S-32, S-36, S-38, S-39, S-49, S-50, S-52, S-54, S-56, S-58, arch #4, #5 |
 | `web-server-auth` | S-06, new_issues web #1 to #4, arch #1 to #3 |
+
+## Closed since
+
+`schema-integrity`, `api-validation` and `query-performance` were closed on 2026-11-30 (migration
+0041 and the paging work). Each finding's fix or reason is in that card's Resolution under
+`.agents/board/done/`.

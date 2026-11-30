@@ -339,8 +339,8 @@ export class AcademicService {
 	}
 
 	private async requireTeacherMembership(tenantId: string, membershipId: string) {
-		const membership = await this.memberships.findActiveById(membershipId);
-		if (!membership || membership.tenantId !== tenantId || membership.status !== 'active') {
+		const membership = await this.memberships.findActiveByIdAndTenant(tenantId, membershipId);
+		if (!membership) {
 			throw new NotFoundException({
 				code: 'MEMBERSHIP_NOT_FOUND',
 				message: 'Teacher membership not found',

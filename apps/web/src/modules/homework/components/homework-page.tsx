@@ -22,6 +22,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { AdminPageShell } from "@/components/admin/admin-page-shell";
 import { Avatar } from "@rabtx/ui/avatar";
+import { LoadOlderNotice } from "@/components/load-older-notice";
 import { ListPage } from "@/components/list-page";
 import { HomeworkCheckAnswers } from "./homework-check-answers";
 import {
@@ -465,6 +466,12 @@ export function HomeworkPage() {
 						<Alert variant="destructive">
 							<AlertDescription>{homeworkListErrorMessage(listQuery.error)}</AlertDescription>
 						</Alert>
+					) : listQuery.hasNextPage ? (
+						<LoadOlderNotice
+							noun="homework"
+							loading={listQuery.isFetchingNextPage}
+							onLoad={() => void listQuery.fetchNextPage()}
+						/>
 					) : null
 				}
 				toolbar={

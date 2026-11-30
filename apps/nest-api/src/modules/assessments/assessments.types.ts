@@ -19,7 +19,8 @@ export type PublicAssessment = {
 	room: string | null;
 	instructions: string | null;
 	recipientCount: number;
-	createdByMembershipId: string;
+	/** Null once the member who set it has left the school. */
+	createdByMembershipId: string | null;
 	createdAt: string;
 	updatedAt: string;
 };

@@ -21,6 +21,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
+import { safeNextPath } from "@/lib/session-hint";
 import { readInviteTokenFromSearchParams } from "@/modules/auth/lib/dev-auth-code";
 import { useAuth } from "../context/auth-context";
 import {
@@ -44,6 +45,8 @@ export function LoginForm({ className, ...props }: React.ComponentProps<"div">) 
 	const router = useRouter();
 	const searchParams = useSearchParams();
 	const inviteToken = readInviteTokenFromSearchParams(searchParams);
+	// Sent here by `proxy.ts` from an admin page: go back there after signing in.
+	const next = safeNextPath(searchParams.get("next"));
 	const { user, loading, error, clearError } = useAuth();
 	const providers = useAuthProvidersQuery();
 	const login = useLoginMutation();
@@ -68,18 +71,20 @@ export function LoginForm({ className, ...props }: React.ComponentProps<"div">) 
 	useEffect(() => {
 		if (!loading && user) {
 			router.replace(
-				inviteToken ? `/accept-invite?token=${encodeURIComponent(inviteToken)}` : "/admin",
+				inviteToken
+					? `/accept-invite?token=${encodeURIComponent(inviteToken)}`
+					: (next ?? "/admin"),
 			);
 		}
-	}, [inviteToken, loading, router, user]);
+	}, [inviteToken, loading, next, router, user]);
 
 	const finish = useCallback(() => {
 		if (inviteToken) {
 			router.push(`/accept-invite?token=${encodeURIComponent(inviteToken)}`);
 			return;
 		}
-		router.push("/admin");
-	}, [inviteToken, router]);
+		router.push(next ?? "/admin");
+	}, [inviteToken, next, router]);
 	const handleGoogle = useCallback(
 		(credential: string) => google.mutate(credential, { onSuccess: finish }),
 		[finish, google],

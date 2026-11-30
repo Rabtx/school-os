@@ -152,6 +152,54 @@ export class StaffRepository {
 			);
 	}
 
+	/** Homeroom section and subject assignment counts for many teachers in two queries. */
+	async countTeachingLoad(tenantId: string, membershipIds: string[]) {
+		const load = new Map<string, { homeroom: number; subjects: number }>();
+		if (membershipIds.length === 0) return load;
+		const [homerooms, assignments] = await Promise.all([
+			this.database.db
+				.select({
+					membershipId: sections.homeroomTeacherMembershipId,
+					count: sql<number>`count(*)::int`,
+				})
+				.from(sections)
+				.where(
+					and(
+						eq(sections.tenantId, tenantId),
+						inArray(sections.homeroomTeacherMembershipId, membershipIds),
+						isNull(sections.deletedAt),
+					),
+				)
+				.groupBy(sections.homeroomTeacherMembershipId),
+			this.database.db
+				.select({
+					membershipId: sectionSubjects.teacherMembershipId,
+					count: sql<number>`count(*)::int`,
+				})
+				.from(sectionSubjects)
+				.innerJoin(sections, eq(sectionSubjects.sectionId, sections.id))
+				.innerJoin(subjects, eq(sectionSubjects.subjectId, subjects.id))
+				.where(
+					and(
+						eq(sectionSubjects.tenantId, tenantId),
+						inArray(sectionSubjects.teacherMembershipId, membershipIds),
+						isNull(sections.deletedAt),
+						isNull(subjects.deletedAt),
+					),
+				)
+				.groupBy(sectionSubjects.teacherMembershipId),
+		]);
+		const entry = (id: string) => {
+			const existing = load.get(id) ?? { homeroom: 0, subjects: 0 };
+			load.set(id, existing);
+			return existing;
+		};
+		for (const row of homerooms) if (row.membershipId) entry(row.membershipId).homeroom = row.count;
+		for (const row of assignments)
+			if (row.membershipId) entry(row.membershipId).subjects = row.count;
+		return load;
+	}
+
 	async listAllSectionSubjects(tenantId: string, campusId?: string) {
 		const conditions = [
 			eq(sectionSubjects.tenantId, tenantId),

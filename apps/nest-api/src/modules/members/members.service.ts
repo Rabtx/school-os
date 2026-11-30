@@ -23,6 +23,11 @@ import type { AddMemberRoleInput, InviteMemberInput, UpdateMemberInput } from '.
 import { toPublicMember, toPublicPendingInvite } from './members.types';
 
 const INVITE_TTL_DAYS = 7;
+/**
+ * Managing members also needs one of these primary roles, on top of `TENANT_MEMBERSHIP_MANAGE`.
+ * Deliberate (audit S-39): a vice principal granted the permission can read the member list but
+ * cannot change roles or remove people; widening that is a product decision, not a DB edit.
+ */
 const managementRoles = new Set<MembershipRecord['role']>(['owner', 'principal', 'admin']);
 
 @Injectable()

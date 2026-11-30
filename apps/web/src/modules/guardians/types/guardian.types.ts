@@ -28,6 +28,8 @@ export type LinkedStudent = {
 	fullName: string;
 	status: "active" | "inactive" | "graduated" | "withdrawn";
 	admittedOn: string | null;
+	campusId: string;
+	photoUrl: string | null;
 	relationship: GuardianRelationship;
 	isPrimary: boolean;
 };

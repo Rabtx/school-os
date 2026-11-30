@@ -7,6 +7,7 @@ import {
 	uuid,
 	varchar,
 } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 
 import { users } from './users.schema';
 
@@ -35,6 +36,10 @@ export const subscriptions = pgTable(
 			table.provider,
 			table.providerSubscriptionId,
 		),
+		/** At most one live subscription per user and provider. */
+		uniqueIndex('subscriptions_user_provider_live_unique')
+			.on(table.userId, table.provider)
+			.where(sql`${table.status} in ('incomplete', 'trialing', 'active', 'past_due', 'unpaid')`),
 	],
 );
 

@@ -19,7 +19,8 @@ export type HomeworkAssignment = {
 	recipientCount: number;
 	/** Recipients who handed it in (submitted, late or graded). */
 	submittedCount: number;
-	createdByMembershipId: string;
+	/** Null once the member who set it has left the school. */
+	createdByMembershipId: string | null;
 	teacherName: string | null;
 	createdAt: string;
 	updatedAt: string;

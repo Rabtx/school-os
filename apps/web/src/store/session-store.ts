@@ -6,6 +6,7 @@ import { normalizeTenantContext } from "@/modules/auth/lib/normalize-tenant-cont
 import type { AuthSession } from "@/modules/auth/types/auth.types";
 import type { PermissionCode } from "@/modules/tenants/constants/permission-codes";
 import type { Campus, Tenant, TenantMembership } from "@/modules/tenants/types/tenant.types";
+import { clearSessionHint, setSessionHint } from "@/lib/session-hint";
 import type { User } from "@/modules/users/types/user.types";
 
 const TENANT_STORAGE_KEY = "school-os.active-tenant-id";
@@ -89,6 +90,7 @@ export const useSessionStore = create<SessionState>()(
 			membershipLoading: false,
 
 			establishSession: (session) => {
+				setSessionHint();
 				const tenantContext = normalizeTenantContext(session.tenantContext ?? undefined);
 				set({
 					token: session.accessToken,
@@ -110,6 +112,7 @@ export const useSessionStore = create<SessionState>()(
 			},
 
 			clearSession: () => {
+				clearSessionHint();
 				set({
 					token: null,
 					tokenExpiresAt: null,

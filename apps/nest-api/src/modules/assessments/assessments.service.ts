@@ -5,6 +5,7 @@ import {
 	NotFoundException,
 } from '@nestjs/common';
 
+import { toPage } from '@/common/validation/page-query.schema';
 import type { MembershipRecord } from '@/database/schema';
 import { AccessScopeService } from '@/modules/access-scope/access-scope.service';
 import { PermissionCodes } from '@/modules/authorization/permission-codes';
@@ -44,8 +45,11 @@ export class AssessmentsService {
 		const roles = await this.membershipAccess.listRoleCodes(membership.id, membership.role);
 
 		if (hasManagementRole(roles)) {
-			const rows = await this.assessments.list(tenantId, filters);
-			return { assessments: await this.toListItems(tenantId, rows) };
+			const page = toPage(await this.assessments.list(tenantId, filters), filters);
+			return {
+				assessments: await this.toListItems(tenantId, page.items),
+				nextOffset: page.nextOffset,
+			};
 		}
 
 		const assignments = await this.staff.listSubjectAssignments(tenantId, membership.id);
@@ -55,20 +59,22 @@ export class AssessmentsService {
 			await this.requireSectionSubjectAccess(tenantId, membership, roles, filters.sectionSubjectId);
 		}
 
-		const rows = await this.assessments.listForSectionSubjects(
-			tenantId,
-			sectionSubjectIds,
+		const page = toPage(
+			await this.assessments.listForSectionSubjects(tenantId, sectionSubjectIds, filters),
 			filters,
 		);
-		return { assessments: await this.toListItems(tenantId, rows) };
+		return {
+			assessments: await this.toListItems(tenantId, page.items),
+			nextOffset: page.nextOffset,
+		};
 	}
 
 	private async toListItems(
 		tenantId: string,
-		rows: Parameters<AssessmentsService['toPublicWithCount']>[1][],
+		rows: Parameters<AssessmentsService['toPublicList']>[1],
 	): Promise<PublicAssessmentListItem[]> {
 		const [items, summaries] = await Promise.all([
-			Promise.all(rows.map((row) => this.toPublicWithCount(tenantId, row))),
+			this.toPublicList(tenantId, rows),
 			this.assessments.summarizeResults(
 				tenantId,
 				rows.map((row) => row.assessment.id),
@@ -98,7 +104,7 @@ export class AssessmentsService {
 		if (hasManagementRole(roles)) {
 			const rows = await this.assessments.listForPlanner(tenantId, filters);
 			return {
-				assessments: await Promise.all(rows.map((row) => this.toPublicWithCount(tenantId, row))),
+				assessments: await this.toPublicList(tenantId, rows),
 			};
 		}
 
@@ -106,7 +112,7 @@ export class AssessmentsService {
 		const sectionSubjectIds = assignments.map((row) => row.assignment.id);
 		const rows = await this.assessments.listForPlanner(tenantId, filters, sectionSubjectIds);
 		return {
-			assessments: await Promise.all(rows.map((row) => this.toPublicWithCount(tenantId, row))),
+			assessments: await this.toPublicList(tenantId, rows),
 		};
 	}
 
@@ -149,31 +155,30 @@ export class AssessmentsService {
 		const studentIds = assignMode === 'selected_students' ? (input.studentIds ?? []) : [];
 		await this.validateRecipientStudents(tenantId, sectionSubject.section.id, studentIds);
 
-		const created = await this.assessments.create({
-			tenantId,
-			sectionSubjectId: input.sectionSubjectId,
-			type: input.type ?? 'test',
-			title: input.title,
-			assessedOn: input.assessedOn,
-			maxScore: String(input.maxScore ?? 100),
-			status: input.status ?? 'draft',
-			assignMode,
-			startsAt: input.startsAt ? new Date(input.startsAt) : null,
-			durationMinutes: input.durationMinutes ?? null,
-			room: input.room ?? null,
-			instructions: input.instructions ?? null,
-			createdByMembershipId: membership.id,
-		});
+		const created = await this.assessments.create(
+			{
+				tenantId,
+				sectionSubjectId: input.sectionSubjectId,
+				type: input.type ?? 'test',
+				title: input.title,
+				assessedOn: input.assessedOn,
+				maxScore: String(input.maxScore ?? 100),
+				status: input.status ?? 'draft',
+				assignMode,
+				startsAt: input.startsAt ? new Date(input.startsAt) : null,
+				durationMinutes: input.durationMinutes ?? null,
+				room: input.room ?? null,
+				instructions: input.instructions ?? null,
+				createdByMembershipId: membership.id,
+			},
+			studentIds,
+		);
 
 		if (!created) {
 			throw new NotFoundException({
 				code: 'ASSESSMENT_CREATE_FAILED',
 				message: 'Could not create assessment',
 			});
-		}
-
-		if (assignMode === 'selected_students') {
-			await this.assessments.syncRecipients(tenantId, created.id, studentIds);
 		}
 
 		const row = await this.assessments.findById(tenantId, created.id);
@@ -204,33 +209,39 @@ export class AssessmentsService {
 		);
 
 		const nextAssignMode = input.assignMode ?? existing.assessment.assignMode;
+		let recipientStudentIds: string[] | undefined;
 		if (nextAssignMode === 'selected_students') {
 			const studentIds =
 				input.studentIds ??
 				(await this.assessments.listRecipientStudentIds(tenantId, assessmentId));
 			await this.validateRecipientStudents(tenantId, existing.section.id, studentIds);
-			await this.assessments.syncRecipients(tenantId, assessmentId, studentIds);
+			recipientStudentIds = studentIds;
 		} else if (input.assignMode === 'whole_class') {
-			await this.assessments.syncRecipients(tenantId, assessmentId, []);
+			recipientStudentIds = [];
 		}
 
-		const updated = await this.assessments.update(tenantId, assessmentId, {
-			type: input.type,
-			title: input.title,
-			assessedOn: input.assessedOn,
-			maxScore: input.maxScore === undefined ? undefined : String(input.maxScore),
-			status: input.status,
-			assignMode: input.assignMode,
-			startsAt:
-				input.startsAt === undefined
-					? undefined
-					: input.startsAt === null
-						? null
-						: new Date(input.startsAt),
-			durationMinutes: input.durationMinutes,
-			room: input.room,
-			instructions: input.instructions,
-		});
+		const updated = await this.assessments.update(
+			tenantId,
+			assessmentId,
+			{
+				type: input.type,
+				title: input.title,
+				assessedOn: input.assessedOn,
+				maxScore: input.maxScore === undefined ? undefined : String(input.maxScore),
+				status: input.status,
+				assignMode: input.assignMode,
+				startsAt:
+					input.startsAt === undefined
+						? undefined
+						: input.startsAt === null
+							? null
+							: new Date(input.startsAt),
+				durationMinutes: input.durationMinutes,
+				room: input.room,
+				instructions: input.instructions,
+			},
+			recipientStudentIds,
+		);
 
 		if (!updated) {
 			throw new NotFoundException({
@@ -410,32 +421,39 @@ export class AssessmentsService {
 		};
 	}
 
-	private async toPublicWithCount(
+	/** Public rows with recipient counts, looked up in two queries for the whole list. */
+	private async toPublicList(
 		tenantId: string,
-		row: {
+		rows: Array<{
 			assessment: Parameters<typeof toPublicAssessment>[0];
 			section: { id: string; name: string };
 			subject: { id: string; code: string; name: string };
-		},
+		}>,
 	) {
-		let recipientCount = 0;
-		if (row.assessment.assignMode === 'selected_students') {
-			recipientCount = await this.assessments.countRecipients(tenantId, row.assessment.id);
-		} else {
-			const studentRows = await this.students.listStudentsInSections(tenantId, [row.section.id], {
-				status: 'active',
-			});
-			recipientCount = studentRows.length;
-		}
-
-		return toPublicAssessment(row.assessment, {
-			sectionId: row.section.id,
-			sectionName: row.section.name,
-			subjectId: row.subject.id,
-			subjectCode: row.subject.code,
-			subjectName: row.subject.name,
-			recipientCount,
-		});
+		const selected = rows.filter((row) => row.assessment.assignMode === 'selected_students');
+		const whole = rows.filter((row) => row.assessment.assignMode !== 'selected_students');
+		const [recipients, classSizes] = await Promise.all([
+			this.assessments.countRecipientsByAssessment(
+				tenantId,
+				selected.map((row) => row.assessment.id),
+			),
+			this.students.countActiveStudentsBySection(tenantId, [
+				...new Set(whole.map((row) => row.section.id)),
+			]),
+		]);
+		return rows.map((row) =>
+			toPublicAssessment(row.assessment, {
+				sectionId: row.section.id,
+				sectionName: row.section.name,
+				subjectId: row.subject.id,
+				subjectCode: row.subject.code,
+				subjectName: row.subject.name,
+				recipientCount:
+					row.assessment.assignMode === 'selected_students'
+						? (recipients.get(row.assessment.id) ?? 0)
+						: (classSizes.get(row.section.id) ?? 0),
+			}),
+		);
 	}
 
 	private async validateRecipientStudents(

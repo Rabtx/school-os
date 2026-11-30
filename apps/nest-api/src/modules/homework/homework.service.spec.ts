@@ -56,8 +56,7 @@ describe('HomeworkService', () => {
 		create: ReturnType<typeof vi.fn>;
 		update: ReturnType<typeof vi.fn>;
 		listRecipientStudentIds: ReturnType<typeof vi.fn>;
-		countRecipients: ReturnType<typeof vi.fn>;
-		syncRecipients: ReturnType<typeof vi.fn>;
+		listRecipientsByHomework: ReturnType<typeof vi.fn>;
 	};
 	let staffRepository: {
 		listSubjectAssignments: ReturnType<typeof vi.fn>;
@@ -67,6 +66,7 @@ describe('HomeworkService', () => {
 	let studentsRepository: {
 		listStudentsInSections: ReturnType<typeof vi.fn>;
 		listEnrollments: ReturnType<typeof vi.fn>;
+		countActiveStudentsBySection: ReturnType<typeof vi.fn>;
 	};
 	let membershipsRepository: {
 		findActiveByTenantAndUser: ReturnType<typeof vi.fn>;
@@ -85,8 +85,7 @@ describe('HomeworkService', () => {
 			create: vi.fn(),
 			update: vi.fn(),
 			listRecipientStudentIds: vi.fn().mockResolvedValue([]),
-			countRecipients: vi.fn().mockResolvedValue(0),
-			syncRecipients: vi.fn(),
+			listRecipientsByHomework: vi.fn().mockResolvedValue(new Map()),
 		};
 		staffRepository = {
 			listSubjectAssignments: vi.fn(),
@@ -103,6 +102,7 @@ describe('HomeworkService', () => {
 				},
 			]),
 			listEnrollments: vi.fn().mockResolvedValue([]),
+			countActiveStudentsBySection: vi.fn().mockResolvedValue(new Map()),
 		};
 		membershipsRepository = {
 			findActiveByTenantAndUser: vi.fn(),

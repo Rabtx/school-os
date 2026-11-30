@@ -5,6 +5,7 @@ import {
 	NotFoundException,
 } from '@nestjs/common';
 
+import { toPage } from '@/common/validation/page-query.schema';
 import type { MembershipRecord } from '@/database/schema';
 import { PermissionCodes } from '@/modules/authorization/permission-codes';
 import { GuardiansRepository } from '@/modules/guardians/guardians.repository';
@@ -31,9 +32,10 @@ export class HomeworkService {
 		const roles = await this.membershipAccess.listRoleCodes(membership.id, membership.role);
 
 		if (hasManagementRole(roles)) {
-			const rows = await this.homework.list(tenantId, filters);
+			const page = toPage(await this.homework.list(tenantId, filters), filters);
 			return {
-				assignments: await Promise.all(rows.map((row) => this.toPublicWithCount(tenantId, row))),
+				assignments: await this.toPublicList(tenantId, page.items),
+				nextOffset: page.nextOffset,
 			};
 		}
 
@@ -52,9 +54,13 @@ export class HomeworkService {
 			await this.requireSectionSubjectAccess(tenantId, membership, roles, filters.sectionSubjectId);
 		}
 
-		const rows = await this.homework.listForSectionSubjects(tenantId, sectionSubjectIds, filters);
+		const page = toPage(
+			await this.homework.listForSectionSubjects(tenantId, sectionSubjectIds, filters),
+			filters,
+		);
 		return {
-			assignments: await Promise.all(rows.map((row) => this.toPublicWithCount(tenantId, row))),
+			assignments: await this.toPublicList(tenantId, page.items),
+			nextOffset: page.nextOffset,
 		};
 	}
 
@@ -122,28 +128,27 @@ export class HomeworkService {
 		const studentIds = assignMode === 'selected_students' ? (input.studentIds ?? []) : [];
 		await this.validateRecipientStudents(tenantId, sectionSubject.section.id, studentIds);
 
-		const created = await this.homework.create({
-			tenantId,
-			sectionSubjectId: input.sectionSubjectId,
-			title: input.title,
-			description: input.description ?? null,
-			dueAt: input.dueAt ? new Date(input.dueAt) : null,
-			status: input.status ?? 'draft',
-			assignMode,
-			estimatedMinutes: input.estimatedMinutes ?? null,
-			materials: input.materials ?? null,
-			createdByMembershipId: membership.id,
-		});
+		const created = await this.homework.create(
+			{
+				tenantId,
+				sectionSubjectId: input.sectionSubjectId,
+				title: input.title,
+				description: input.description ?? null,
+				dueAt: input.dueAt ? new Date(input.dueAt) : null,
+				status: input.status ?? 'draft',
+				assignMode,
+				estimatedMinutes: input.estimatedMinutes ?? null,
+				materials: input.materials ?? null,
+				createdByMembershipId: membership.id,
+			},
+			studentIds,
+		);
 
 		if (!created) {
 			throw new NotFoundException({
 				code: 'HOMEWORK_CREATE_FAILED',
 				message: 'Could not create homework assignment',
 			});
-		}
-
-		if (assignMode === 'selected_students') {
-			await this.homework.syncRecipients(tenantId, created.id, studentIds);
 		}
 
 		const row = await this.homework.findById(tenantId, created.id);
@@ -169,25 +174,35 @@ export class HomeworkService {
 		);
 
 		const nextAssignMode = input.assignMode ?? existing.assignment.assignMode;
+		let recipientStudentIds: string[] | undefined;
 		if (nextAssignMode === 'selected_students') {
 			const studentIds =
 				input.studentIds ?? (await this.homework.listRecipientStudentIds(tenantId, homeworkId));
 			await this.validateRecipientStudents(tenantId, existing.section.id, studentIds);
-			await this.homework.syncRecipients(tenantId, homeworkId, studentIds);
+			recipientStudentIds = studentIds;
 		} else if (input.assignMode === 'whole_class') {
-			await this.homework.syncRecipients(tenantId, homeworkId, []);
+			recipientStudentIds = [];
 		}
 
-		const updated = await this.homework.update(tenantId, homeworkId, {
-			title: input.title,
-			description: input.description,
-			dueAt:
-				input.dueAt === undefined ? undefined : input.dueAt === null ? null : new Date(input.dueAt),
-			status: input.status,
-			assignMode: input.assignMode,
-			estimatedMinutes: input.estimatedMinutes,
-			materials: input.materials,
-		});
+		const updated = await this.homework.update(
+			tenantId,
+			homeworkId,
+			{
+				title: input.title,
+				description: input.description,
+				dueAt:
+					input.dueAt === undefined
+						? undefined
+						: input.dueAt === null
+							? null
+							: new Date(input.dueAt),
+				status: input.status,
+				assignMode: input.assignMode,
+				estimatedMinutes: input.estimatedMinutes,
+				materials: input.materials,
+			},
+			recipientStudentIds,
+		);
 
 		if (!updated) {
 			throw new NotFoundException({
@@ -213,28 +228,25 @@ export class HomeworkService {
 		filters: ListHomeworkQuery,
 	) {
 		const studentIds = await this.linkedStudentIds(tenantId, membershipId, filters.studentId);
-		if (studentIds.length === 0) {
-			return { assignments: [] };
-		}
-
-		const statusFilter = filters.status ?? undefined;
-		const rows = await this.homework.list(tenantId, {
-			sectionSubjectId: filters.sectionSubjectId,
-			status: statusFilter,
-		});
-
-		const visible: typeof rows = [];
-		for (const row of rows) {
-			if (row.assignment.status === 'draft') continue;
-			if (statusFilter && row.assignment.status !== statusFilter) continue;
-			// oxlint-disable-next-line no-await-in-loop -- known N+1 (audit S-21); fixed with the permission work
-			if (await this.homeworkAppliesToStudents(tenantId, row, studentIds)) {
-				visible.push(row);
-			}
-		}
-
+		const sectionIds = [...(await this.activeSectionIds(tenantId, studentIds))];
+		const page = toPage(
+			await this.homework.listForSections(tenantId, sectionIds, filters),
+			filters,
+		);
+		const recipients = await this.homework.listRecipientsByHomework(
+			tenantId,
+			page.items
+				.filter((row) => row.assignment.assignMode === 'selected_students')
+				.map((row) => row.assignment.id),
+		);
+		const visible = page.items.filter(
+			(row) =>
+				row.assignment.assignMode === 'whole_class' ||
+				studentIds.some((id) => recipients.get(row.assignment.id)?.includes(id)),
+		);
 		return {
-			assignments: await Promise.all(visible.map((row) => this.toPublicWithCount(tenantId, row))),
+			assignments: await this.toPublicList(tenantId, visible),
+			nextOffset: page.nextOffset,
 		};
 	}
 
@@ -268,6 +280,15 @@ export class HomeworkService {
 		return studentIds;
 	}
 
+	private async activeSectionIds(tenantId: string, studentIds: string[]) {
+		const enrollments = await this.students.listEnrollmentsForStudents(tenantId, studentIds);
+		return new Set(
+			enrollments
+				.filter((enrollment) => enrollment.status === 'active')
+				.map((enrollment) => enrollment.sectionId),
+		);
+	}
+
 	private async homeworkAppliesToStudents(
 		tenantId: string,
 		row: {
@@ -278,13 +299,7 @@ export class HomeworkService {
 	): Promise<boolean> {
 		if (row.assignment.status === 'draft') return false;
 
-		const allEnrollments = await this.students.listEnrollmentsForStudents(tenantId, studentIds);
-		const sectionIds = new Set(
-			allEnrollments
-				.filter((enrollment) => enrollment.status === 'active')
-				.map((enrollment) => enrollment.sectionId),
-		);
-
+		const sectionIds = await this.activeSectionIds(tenantId, studentIds);
 		if (!sectionIds.has(row.section.id)) return false;
 
 		if (row.assignment.assignMode === 'whole_class') return true;
@@ -340,36 +355,43 @@ export class HomeworkService {
 		};
 	}
 
-	private async toPublicWithCount(
+	/** Public rows with recipient counts, looked up in two queries for the whole list. */
+	private async toPublicList(
 		tenantId: string,
-		row: {
+		rows: Array<{
 			assignment: Parameters<typeof toPublicHomework>[0];
 			section: { id: string; name: string };
 			subject: { id: string; code: string; name: string };
 			submittedCount?: number;
 			teacherName?: string | null;
-		},
+		}>,
 	) {
-		let recipientCount = 0;
-		if (row.assignment.assignMode === 'selected_students') {
-			recipientCount = await this.homework.countRecipients(tenantId, row.assignment.id);
-		} else {
-			const studentRows = await this.students.listStudentsInSections(tenantId, [row.section.id], {
-				status: 'active',
-			});
-			recipientCount = studentRows.length;
-		}
-
-		return toPublicHomework(row.assignment, {
-			sectionId: row.section.id,
-			sectionName: row.section.name,
-			subjectId: row.subject.id,
-			subjectCode: row.subject.code,
-			subjectName: row.subject.name,
-			recipientCount,
-			submittedCount: row.submittedCount,
-			teacherName: row.teacherName,
-		});
+		const selected = rows.filter((row) => row.assignment.assignMode === 'selected_students');
+		const whole = rows.filter((row) => row.assignment.assignMode !== 'selected_students');
+		const [recipients, classSizes] = await Promise.all([
+			this.homework.listRecipientsByHomework(
+				tenantId,
+				selected.map((row) => row.assignment.id),
+			),
+			this.students.countActiveStudentsBySection(tenantId, [
+				...new Set(whole.map((row) => row.section.id)),
+			]),
+		]);
+		return rows.map((row) =>
+			toPublicHomework(row.assignment, {
+				sectionId: row.section.id,
+				sectionName: row.section.name,
+				subjectId: row.subject.id,
+				subjectCode: row.subject.code,
+				subjectName: row.subject.name,
+				recipientCount:
+					row.assignment.assignMode === 'selected_students'
+						? (recipients.get(row.assignment.id)?.length ?? 0)
+						: (classSizes.get(row.section.id) ?? 0),
+				submittedCount: row.submittedCount,
+				teacherName: row.teacherName,
+			}),
+		);
 	}
 
 	private async validateRecipientStudents(
