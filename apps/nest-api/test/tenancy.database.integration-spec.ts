@@ -127,6 +127,9 @@ describe('database-backed tenancy', () => {
 			response: { code: 'PERMISSION_DENIED' },
 		});
 
+		// A user who still belongs to a school cannot be hard-deleted (audit S-48).
+		await expect(database.db.delete(users).where(eq(users.id, teacher.id))).rejects.toThrow();
+		await database.db.delete(memberships).where(eq(memberships.userId, teacher.id));
 		await database.db.delete(users).where(eq(users.id, teacher.id));
 	});
 

@@ -33,9 +33,10 @@ export const homeworkAssignments = pgTable(
 		assignMode: assignmentTargetMode('assign_mode').notNull().default('whole_class'),
 		estimatedMinutes: integer('estimated_minutes'),
 		materials: text('materials'),
-		createdByMembershipId: uuid('created_by_membership_id')
-			.notNull()
-			.references(() => memberships.id, { onDelete: 'restrict' }),
+		/** Null once the member who set it has left the school. */
+		createdByMembershipId: uuid('created_by_membership_id').references(() => memberships.id, {
+			onDelete: 'set null',
+		}),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 	},

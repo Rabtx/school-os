@@ -46,9 +46,10 @@ export const assessments = pgTable(
 		durationMinutes: integer('duration_minutes'),
 		room: varchar('room', { length: 120 }),
 		instructions: text('instructions'),
-		createdByMembershipId: uuid('created_by_membership_id')
-			.notNull()
-			.references(() => memberships.id, { onDelete: 'restrict' }),
+		/** Null once the member who set it has left the school. */
+		createdByMembershipId: uuid('created_by_membership_id').references(() => memberships.id, {
+			onDelete: 'set null',
+		}),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 	},

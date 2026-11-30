@@ -16,6 +16,7 @@ export const auditLogs = pgTable(
 		action: varchar('action', { length: 128 }).notNull(),
 		resourceType: varchar('resource_type', { length: 64 }).notNull(),
 		resourceId: uuid('resource_id').notNull(),
+		/** Small structured details; capped at 64 KB by `audit_logs_metadata_size_check`. */
 		metadata: jsonb('metadata'),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 	},
