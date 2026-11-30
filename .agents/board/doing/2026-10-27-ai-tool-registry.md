@@ -100,3 +100,31 @@ adds approved-edit examples, evals and per-person switches.
   a student's record, attendance today, homework, tests, notices, approvals waiting) and write tools
   (draft a notice, message a family).
 - Web: the assistant page and the block renderer, Tab-to-ask in command search, and page prompts.
+
+## Progress (2026-11-30)
+
+**First slice built.**
+- API: `modules/ai/assistant/` with the registry and ten tools.
+  - Read: `school_today`, `attendance_report`, `approvals_waiting`, `find_students`,
+    `student_record`, `list_homework`, `list_tests`, `list_notices`.
+  - Write, proposed only: `draft_notice`, `message_family`.
+- Proposals, conversations and turns live in migration 0042, and schools can switch AI off
+  (`ai_enabled`).
+- Homework and test drafts use structured output.
+- Web: `/admin/ai`, renamed "Ask School OS". It has the conversation list and the block renderer,
+  and proposals confirm in place.
+- Tab-to-ask in ⌘K, with page prompts when the palette is empty.
+- Docs: `/docs/ai-assistant`.
+
+**Validation:**
+- `test/ai-assistant.e2e-spec.ts` runs the SDK tool runner against a scripted model on a real
+  database, 6/6. It covers:
+  - tool data drawn as blocks;
+  - proposals that act only on confirm, and only once;
+  - history replay;
+  - which tools each role is offered;
+  - refusals;
+  - the school switch.
+- nest-api: unit 265, e2e 23 and integration 36 pass on a fresh database.
+- web: unit 29; the signed-in browser suite passes 10/10, including Ask School OS with no key set.
+- Screens checked by hand against a local stand-in for the Claude API, at desktop and phone width.
