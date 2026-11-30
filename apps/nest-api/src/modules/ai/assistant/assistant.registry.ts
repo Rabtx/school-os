@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
 import type { AssistantContext, AssistantTool } from './assistant.tool';
+import { AcademicsTools } from './tools/academics.tools';
 import { CommunicationTools } from './tools/communication.tools';
 import { CourseworkTools } from './tools/coursework.tools';
 import { SchoolTools } from './tools/school.tools';
@@ -17,12 +18,14 @@ export class AssistantRegistry {
 	constructor(
 		school: SchoolTools,
 		students: StudentsTools,
+		academics: AcademicsTools,
 		coursework: CourseworkTools,
 		communication: CommunicationTools,
 	) {
 		this.all = [
 			...school.tools(),
 			...students.tools(),
+			...academics.tools(),
 			...coursework.tools(),
 			...communication.tools(),
 		];

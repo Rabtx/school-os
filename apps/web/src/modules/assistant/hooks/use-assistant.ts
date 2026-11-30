@@ -9,6 +9,7 @@ import type { AskInput } from "../types/assistant.types";
 export const assistantKeys = {
 	all: (tenantId: string) => ["assistant", tenantId] as const,
 	status: (tenantId: string) => ["assistant", tenantId, "status"] as const,
+	today: (tenantId: string) => ["assistant", tenantId, "today"] as const,
 	conversations: (tenantId: string) => ["assistant", tenantId, "conversations"] as const,
 	conversation: (tenantId: string, id: string) =>
 		["assistant", tenantId, "conversation", id] as const,
@@ -22,6 +23,18 @@ export function useAssistantStatusQuery(tenantId: string | null) {
 		enabled: Boolean(token && tenantId),
 		staleTime: 5 * 60_000,
 		retry: false,
+	});
+}
+
+/** What needs this person today; built from records, so it works with AI turned off. */
+export function useTodayQuery(tenantId: string | null) {
+	const { token } = useAuth();
+	return useQuery({
+		queryKey: assistantKeys.today(tenantId ?? ""),
+		queryFn: () => assistantService.today(requireToken(token), tenantId ?? ""),
+		enabled: Boolean(token && tenantId),
+		staleTime: 60_000,
+		refetchInterval: 5 * 60_000,
 	});
 }
 

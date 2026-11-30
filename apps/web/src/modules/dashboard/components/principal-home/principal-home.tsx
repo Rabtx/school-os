@@ -15,6 +15,7 @@ import { useAttendanceOverviewQuery } from "@/modules/attendance/hooks/use-atten
 import { useAdminNavigationQuery } from "@/modules/navigation";
 import { PermissionCodes, usePermissions, useTenantContext } from "@/modules/tenants";
 import { useSessionStore } from "@/store";
+import { TodayCard } from "@/modules/assistant";
 import { AttendanceOverviewCard } from "./attendance-overview-card";
 import { CheckInMethodCard } from "./check-in-method-card";
 import { ParentAlertsCard } from "./parent-alerts-card";
@@ -80,6 +81,8 @@ export function PrincipalHome() {
 					className="h-7 w-auto rounded-full border-dashboard-border-strong"
 				/>
 			</header>
+
+			<TodayCard />
 
 			<section
 				aria-label="Today at a glance"

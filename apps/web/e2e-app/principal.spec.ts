@@ -29,6 +29,7 @@ test.describe("principal", () => {
 
 	test("lands on the dashboard", async () => {
 		await expect(page.getByRole("heading", { name: /Welcome back/ })).toBeVisible();
+		await expect(page.getByRole("heading", { name: "Needs you today" })).toBeVisible();
 	});
 
 	test("opens the alerts log for a day", async () => {

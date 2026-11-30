@@ -24,6 +24,7 @@ import { ASSISTANT_SYSTEM_PROMPT, type PageContext, questionContext } from './as
 import { AssistantRegistry } from './assistant.registry';
 import { AssistantRepository } from './assistant.repository';
 import type { AssistantContext, AssistantTool } from './assistant.tool';
+import { TodayService } from './today.service';
 
 type RunnableTool = ReturnType<typeof betaZodTool>;
 
@@ -68,6 +69,7 @@ export class AssistantService {
 		private readonly registry: AssistantRegistry,
 		private readonly membershipAccess: MembershipsService,
 		private readonly rules: RulesService,
+		private readonly todayService: TodayService,
 	) {}
 
 	async status(userId: string, tenantId: string) {
@@ -81,6 +83,12 @@ export class AssistantService {
 			model: this.claude ? this.config.ai.model : undefined,
 			tools: this.registry.forContext(context).map((tool) => tool.name),
 		};
+	}
+
+	/** The few things that need this person today, for the dashboard. */
+	async today(userId: string, tenantId: string, now = new Date()) {
+		const { context } = await this.resolve(userId, tenantId);
+		return this.todayService.build(context, now);
 	}
 
 	async ask(
@@ -377,7 +385,9 @@ export class AssistantService {
 			userId,
 			tenantId,
 			membershipId: membership.id,
+			role: membership.role,
 			roles,
+			campusId: membership.campusId ?? null,
 			leadership: hasManagementRole(roles),
 		};
 		return { membership, context };
