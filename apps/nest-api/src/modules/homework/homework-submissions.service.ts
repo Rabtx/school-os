@@ -61,6 +61,17 @@ export class HomeworkSubmissionsService {
 			row.assignment.sectionSubjectId,
 		);
 
+		// Every student id in the payload must name a live student in THIS tenant. Without this a
+		// member could attach another school's student and read its name back. Mirror markSubmitted.
+		const requestedStudentIds = [...new Set(updates.map((update) => update.studentId))];
+		const knownStudents = await this.students.findStudentsByIds(tenantId, requestedStudentIds);
+		if (knownStudents.length !== requestedStudentIds.length) {
+			throw new NotFoundException({
+				code: 'STUDENT_NOT_FOUND',
+				message: 'Student not found',
+			});
+		}
+
 		const now = new Date();
 		const upsertRows: SubmissionUpsertRow[] = updates.map((update) =>
 			this.buildUpsertRow(tenantId, homeworkId, update, membership.id, now),
