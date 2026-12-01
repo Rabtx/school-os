@@ -122,4 +122,6 @@ Contract impact: no API shape change. New error codes `STUDENT_NOT_FOUND` (exist
 `GRADEBOOK_REFERENCE_NOT_FOUND`, stripped `path`. No DB migration. No schema change (composite-FK
 follow-up noted). No contract doc change needed (`apps/docs/content/docs/backend-api.mdx` unaffected).
 
-Commit: (recorded on push)
+Commit: 27d905f
+
+PR: https://github.com/Rabtx/school-os/pull/146 (base main; not merged)
