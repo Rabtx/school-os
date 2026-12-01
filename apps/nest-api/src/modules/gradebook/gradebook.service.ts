@@ -1,9 +1,10 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { AccessScopeService } from '@/modules/access-scope/access-scope.service';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 
 import { DatabaseService } from '@/database/database.service';
 import {
+	academicYears,
 	assessmentResults,
 	assessments,
 	type MembershipRecord,
@@ -200,6 +201,10 @@ export class GradebookService {
 		const membership = await this.requireWrite(userId, tenantId);
 		const roles = await this.membershipAccess.listRoleCodes(membership.id, membership.role);
 
+		// Every referenced id must name a live row in THIS tenant. Without this a member could
+		// attach another school's student/section/subject/year and read it back. Applies to
+		// management too. (Section access stays role-scoped; management may write any section.)
+		await this.requireGradebookReferences(tenantId, input);
 		if (!hasManagementRole(roles)) {
 			await this.requireSectionAccess(tenantId, membership, input.sectionId);
 		}
@@ -340,6 +345,31 @@ export class GradebookService {
 		return { synced };
 	}
 
+	/** Reject any student/section/subject/academic-year id that isn't a live row in this tenant. */
+	private async requireGradebookReferences(tenantId: string, input: AddGradebookEntryInput) {
+		const [student, section, subject, academicYear] = await Promise.all([
+			this.students.findStudentById(tenantId, input.studentId),
+			this.staff.findSectionById(tenantId, input.sectionId),
+			this.staff.findSubjectById(tenantId, input.subjectId),
+			this.database.db
+				.select({ id: academicYears.id })
+				.from(academicYears)
+				.where(
+					and(
+						eq(academicYears.id, input.academicYearId),
+						eq(academicYears.tenantId, tenantId),
+						isNull(academicYears.deletedAt),
+					),
+				)
+				.limit(1)
+				.then((rows) => rows[0] ?? null),
+		]);
+
+		if (!student || !section || !subject || !academicYear) {
+			throw gradebookReferenceNotFound();
+		}
+	}
+
 	private async requireSectionAccess(
 		tenantId: string,
 		membership: MembershipRecord,
@@ -370,4 +400,11 @@ export class GradebookService {
 			PermissionCodes.ASSESSMENTS_WRITE,
 		);
 	}
+}
+
+function gradebookReferenceNotFound(): NotFoundException {
+	return new NotFoundException({
+		code: 'GRADEBOOK_REFERENCE_NOT_FOUND',
+		message: 'Referenced record not found in this tenant',
+	});
 }

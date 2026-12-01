@@ -108,6 +108,14 @@ export class GuardiansService {
 			tenantId,
 			PermissionCodes.GUARDIANS_WRITE,
 		);
+		// The student id comes from the route; it must name a live student in THIS tenant. Without
+		// this check a member could link another school's student and read its name back.
+		if (!(await this.guardians.findStudentInTenant(tenantId, studentId))) {
+			throw new NotFoundException({
+				code: 'STUDENT_NOT_FOUND',
+				message: 'Student not found',
+			});
+		}
 		let guardianId = input.guardianId;
 		if (!guardianId && input.guardian) {
 			const created = await this.guardians.createGuardian(
