@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { AcademicModule } from '@/modules/academic/academic.module';
 import { AccessScopeModule } from '@/modules/access-scope/access-scope.module';
 import { AuthModule } from '@/modules/auth/auth.module';
 import { PermissionsModule } from '@/modules/authorization/permissions.module';
@@ -13,6 +14,7 @@ import { GradebookService } from './gradebook.service';
 
 @Module({
 	imports: [
+		AcademicModule,
 		AccessScopeModule,
 		AuthModule,
 		PermissionsModule,

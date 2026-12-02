@@ -54,6 +54,11 @@ export class MembershipsService {
 		return hasManagementRole(roles);
 	}
 
+	/** True when a membership with this id exists in the tenant. */
+	async membershipExistsInTenant(tenantId: string, membershipId: string) {
+		return (await this.memberships.findById(tenantId, membershipId)) !== null;
+	}
+
 	async addRole(tenantId: string, membershipId: string, role: MembershipRecord['role']) {
 		const membership = await this.memberships.findById(tenantId, membershipId);
 		if (!membership) {

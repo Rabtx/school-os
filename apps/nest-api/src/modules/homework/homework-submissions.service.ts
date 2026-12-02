@@ -61,6 +61,16 @@ export class HomeworkSubmissionsService {
 			row.assignment.sectionSubjectId,
 		);
 
+		// Every referenced student must belong to this tenant; never record cross-tenant submissions.
+		const uniqueStudentIds = [...new Set(updates.map((update) => update.studentId))];
+		const inTenantStudents = await this.students.findStudentsByIds(tenantId, uniqueStudentIds);
+		if (inTenantStudents.length !== uniqueStudentIds.length) {
+			throw new NotFoundException({
+				code: 'STUDENT_NOT_FOUND',
+				message: 'Student not found',
+			});
+		}
+
 		const now = new Date();
 		const upsertRows: SubmissionUpsertRow[] = updates.map((update) =>
 			this.buildUpsertRow(tenantId, homeworkId, update, membership.id, now),

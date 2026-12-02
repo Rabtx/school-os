@@ -98,9 +98,26 @@ export class GuardiansRepository {
 				and(
 					eq(studentGuardians.tenantId, tenantId),
 					eq(studentGuardians.studentId, studentId),
+					eq(guardians.tenantId, tenantId),
 					isNull(guardians.deletedAt),
 				),
 			);
+	}
+
+	/** True when the student exists in the tenant and is not soft-deleted. */
+	async studentExistsInTenant(tenantId: string, studentId: string) {
+		const [row] = await this.database.db
+			.select({ id: students.id })
+			.from(students)
+			.where(
+				and(
+					eq(students.id, studentId),
+					eq(students.tenantId, tenantId),
+					isNull(students.deletedAt),
+				),
+			)
+			.limit(1);
+		return row ?? null;
 	}
 
 	async linkStudentGuardian(input: typeof studentGuardians.$inferInsert) {
@@ -125,6 +142,7 @@ export class GuardiansRepository {
 				and(
 					eq(studentGuardians.tenantId, tenantId),
 					eq(studentGuardians.guardianId, guardianId),
+					eq(students.tenantId, tenantId),
 					isNull(students.deletedAt),
 				),
 			);
@@ -144,6 +162,8 @@ export class GuardiansRepository {
 				and(
 					eq(guardians.tenantId, tenantId),
 					eq(guardians.membershipId, membershipId),
+					eq(studentGuardians.tenantId, tenantId),
+					eq(students.tenantId, tenantId),
 					isNull(guardians.deletedAt),
 					isNull(students.deletedAt),
 				),
