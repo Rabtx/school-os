@@ -63,4 +63,23 @@ non-critical hardening notes (documented in PR).
 
 ## Resolution
 
-(filled on close)
+PR: https://github.com/Rabtx/school-os/pull/147 · commit cb2b8d2 on grid/chat-3ff202bd. Awaiting human review (not merged).
+
+### Changed
+- Rust: `apps/rust/src/shared/middlewares/jwt_middleware.rs` (revoked_at IS NULL); `apps/rust/src/modules/auth/auth_service.rs` (/auth/sessions filter); `apps/rust/src/shared/utils/jwt.rs` (no known-secret fallback in prod); `apps/rust/Dockerfile` (NODE_ENV=production).
+- Nest: `apps/nest-api/src/modules/guardians/guardians.service.ts`, `guardians.repository.ts`, `apps/nest-api/src/modules/memberships/memberships.service.ts`, `apps/nest-api/src/modules/gradebook/gradebook.{service,repository,module}.ts`, `apps/nest-api/src/modules/homework/homework-submissions.{service,repository}.ts`, `apps/nest-api/src/common/filters/http-exception.filter.ts`.
+- Tests: `http-exception.filter.spec.ts`, `guardians.service.spec.ts`, `gradebook.service.spec.ts`, `homework-submissions.service.spec.ts`.
+
+### Validation
+- `bun run typecheck`: 7/7 tasks pass.
+- `bunx oxlint` apps/nest-api: 0 warnings, 0 errors; `bun run lint` (turbo 8/8) clean except `scripts:lint` shellcheck binary absent (env).
+- `oxfmt --check`: clean.
+- apps/nest-api `bun run test`: 51 files / 276 tests pass.
+- apps/rust `cargo fmt` applied; `cargo check`/`clippy`/`test` BLOCKED (no `cc` linker); edited fn verified via `rustc --edition 2021 --emit=metadata`. No `shellcheck`, `shfmt`, `node` in env.
+
+### Contract impact
+None. No DB migration; no API contract change (adds rejections for cross-tenant ids; strips query from error `path`).
+
+### Review
+Reviewer: human (requested). Vale self-review; independent review pending.
+
