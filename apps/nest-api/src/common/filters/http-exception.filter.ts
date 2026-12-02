@@ -115,7 +115,9 @@ function getErrorCode(statusCode: number): string {
 }
 
 function getRequestPath(request: Request): string {
-	return request.originalUrl || request.url;
+	// Strip the query string: it can carry credentials (e.g. invite/webhook tokens) into logs and error responses.
+	const url = request.originalUrl || request.url || '';
+	return url.split('?')[0];
 }
 
 function isRecord(value: unknown): value is HttpExceptionPayload {

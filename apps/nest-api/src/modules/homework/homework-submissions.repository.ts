@@ -40,6 +40,7 @@ export class HomeworkSubmissionsRepository {
 				and(
 					eq(homeworkSubmissions.tenantId, tenantId),
 					eq(homeworkSubmissions.homeworkId, homeworkId),
+					eq(students.tenantId, tenantId),
 					isNull(students.deletedAt),
 				),
 			)
@@ -63,6 +64,10 @@ export class HomeworkSubmissionsRepository {
 				and(
 					eq(homeworkSubmissions.tenantId, tenantId),
 					eq(homeworkSubmissions.studentId, studentId),
+					eq(homeworkAssignments.tenantId, tenantId),
+					eq(sectionSubjects.tenantId, tenantId),
+					eq(sections.tenantId, tenantId),
+					eq(subjects.tenantId, tenantId),
 					isNull(sections.deletedAt),
 					isNull(subjects.deletedAt),
 				),

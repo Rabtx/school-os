@@ -42,10 +42,13 @@ pub fn ensure_jwt_secrets_configured() {
 }
 
 fn jwt_secret(var_name: &str, dev_default: &str) -> String {
-    env::var(var_name)
-        .ok()
-        .filter(|secret| !secret.trim().is_empty())
-        .unwrap_or_else(|| dev_default.to_string())
+    match env::var(var_name) {
+        Ok(secret) if !secret.trim().is_empty() => secret,
+        // Never silently sign with a known in-repo secret in production. `ensure_jwt_secrets_configured`
+        // already fails fast at startup; this is defense in depth on the signing path itself.
+        _ if is_production() => panic!("{var_name} must be set to a non-empty secret"),
+        _ => dev_default.to_string(),
+    }
 }
 
 #[derive(Debug, Serialize, Deserialize)]

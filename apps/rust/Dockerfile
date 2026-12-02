@@ -22,6 +22,8 @@ RUN apt-get update && apt-get install -y libssl-dev ca-certificates && rm -rf /v
 COPY --from=builder /usr/src/app/apps/rust/target/release/school-os-rust /app/school-os-rust
 
 ENV PORT=3002
+# Fail fast on missing/placeholder JWT secrets and enable production hardening; never run this image with in-repo dev secrets.
+ENV NODE_ENV=production
 EXPOSE 3002
 
 CMD ["./school-os-rust"]

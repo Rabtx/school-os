@@ -14,6 +14,7 @@ import {
 	gradeFromPercentage,
 	gradePointFromPercentage,
 } from '@/modules/assessments/assessments.types';
+import { AcademicRepository } from '@/modules/academic/academic.repository';
 import { PermissionCodes } from '@/modules/authorization/permission-codes';
 import { hasManagementRole } from '@/modules/memberships/membership-roles';
 import { MembershipsService } from '@/modules/memberships/memberships.service';
@@ -61,6 +62,7 @@ export class GradebookService {
 		private readonly students: StudentsRepository,
 		private readonly membershipAccess: MembershipsService,
 		private readonly accessScope: AccessScopeService,
+		private readonly academic: AcademicRepository,
 	) {}
 
 	async getGradebookGrid(
@@ -203,6 +205,9 @@ export class GradebookService {
 		if (!hasManagementRole(roles)) {
 			await this.requireSectionAccess(tenantId, membership, input.sectionId);
 		}
+
+		// Reject cross-tenant references even for management roles: all ids must resolve in this tenant.
+		await this.requireEntryReferencesInTenant(tenantId, input);
 
 		const percentage = input.totalMarks > 0 ? (input.obtainedMarks / input.totalMarks) * 100 : 0;
 
@@ -361,6 +366,34 @@ export class GradebookService {
 			tenantId,
 			PermissionCodes.ASSESSMENTS_READ,
 		);
+	}
+
+	/** Every id referenced by a gradebook entry must belong to this tenant. */
+	private async requireEntryReferencesInTenant(
+		tenantId: string,
+		input: AddGradebookEntryInput,
+	): Promise<void> {
+		const [student, section, subject, academicYear] = await Promise.all([
+			this.students.findStudentById(tenantId, input.studentId),
+			this.staff.findSectionById(tenantId, input.sectionId),
+			this.staff.findSubjectById(tenantId, input.subjectId),
+			this.academic.findAcademicYearById(tenantId, input.academicYearId),
+		]);
+		if (!student) {
+			throw new NotFoundException({ code: 'STUDENT_NOT_FOUND', message: 'Student not found' });
+		}
+		if (!section) {
+			throw new NotFoundException({ code: 'SECTION_NOT_FOUND', message: 'Section not found' });
+		}
+		if (!subject) {
+			throw new NotFoundException({ code: 'SUBJECT_NOT_FOUND', message: 'Subject not found' });
+		}
+		if (!academicYear) {
+			throw new NotFoundException({
+				code: 'ACADEMIC_YEAR_NOT_FOUND',
+				message: 'Academic year not found',
+			});
+		}
 	}
 
 	private async requireWrite(userId: string, tenantId: string) {

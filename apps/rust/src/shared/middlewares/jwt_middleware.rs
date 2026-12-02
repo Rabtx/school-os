@@ -60,7 +60,7 @@ async fn is_session_active(pool: &PgPool, user_id: &str, session_id: &str) -> bo
         SELECT u.is_active
         FROM sessions s
         JOIN users u ON u.id = s.user_id
-        WHERE s.id = $1 AND s.user_id = $2 AND s.expires_at > NOW()
+        WHERE s.id = $1 AND s.user_id = $2 AND s.expires_at > NOW() AND s.revoked_at IS NULL
         "#,
     )
     .bind(session_uuid)
