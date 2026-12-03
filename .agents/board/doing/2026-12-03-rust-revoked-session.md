@@ -78,4 +78,4 @@ Validation:
 
 Contract impact: none (no API/schema change; stricter session rejection only).
 
-Review: pending human review on the PR. Commit: `ed42c34`.
+Review: pending human review on PR #148. Commit: `ed42c34`.
