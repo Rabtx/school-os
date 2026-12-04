@@ -4,11 +4,13 @@ import { and, eq } from 'drizzle-orm';
 
 import { DatabaseService } from '@/database/database.service';
 import {
+	academicYears as academicYearsTable,
 	assessmentResults,
 	assessments,
 	type MembershipRecord,
 	sectionSubjects,
 	sections,
+	subjects as subjectsTable,
 } from '@/database/schema';
 import {
 	gradeFromPercentage,
@@ -204,6 +206,38 @@ export class GradebookService {
 			await this.requireSectionAccess(tenantId, membership, input.sectionId);
 		}
 
+		// Verify every referenced row is in-tenant before insert; never trust a cross-tenant id.
+		const student = await this.students.findStudentById(tenantId, input.studentId);
+		if (!student) {
+			throw new NotFoundException({
+				code: 'STUDENT_NOT_FOUND',
+				message: 'Student not found',
+			});
+		}
+		await Promise.all([
+			this.requireTenantRow(
+				sections,
+				tenantId,
+				input.sectionId,
+				'SECTION_NOT_FOUND',
+				'Section not found',
+			),
+			this.requireTenantRow(
+				subjectsTable,
+				tenantId,
+				input.subjectId,
+				'SUBJECT_NOT_FOUND',
+				'Subject not found',
+			),
+			this.requireTenantRow(
+				academicYearsTable,
+				tenantId,
+				input.academicYearId,
+				'ACADEMIC_YEAR_NOT_FOUND',
+				'Academic year not found',
+			),
+		]);
+
 		const percentage = input.totalMarks > 0 ? (input.obtainedMarks / input.totalMarks) * 100 : 0;
 
 		const entry = await this.gradebook.upsertEntry({
@@ -338,6 +372,23 @@ export class GradebookService {
 		}
 
 		return { synced };
+	}
+
+	private async requireTenantRow(
+		table: typeof sections | typeof subjectsTable | typeof academicYearsTable,
+		tenantId: string,
+		id: string,
+		code: string,
+		message: string,
+	) {
+		const [row] = await this.database.db
+			.select({ id: table.id })
+			.from(table)
+			.where(and(eq(table.id, id), eq(table.tenantId, tenantId)))
+			.limit(1);
+		if (!row) {
+			throw new NotFoundException({ code, message });
+		}
 	}
 
 	private async requireSectionAccess(
