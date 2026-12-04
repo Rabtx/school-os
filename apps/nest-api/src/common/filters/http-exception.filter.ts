@@ -115,7 +115,15 @@ function getErrorCode(statusCode: number): string {
 }
 
 function getRequestPath(request: Request): string {
-	return request.originalUrl || request.url;
+	const raw = request.originalUrl || request.url || '';
+	// Never expose query string or fragment: they can carry tokens, codes, email or other
+	// secrets, and this value is returned to callers and written to logs.
+	return stripQueryAndFragment(raw);
+}
+
+function stripQueryAndFragment(value: string): string {
+	const queryStart = value.search(/[?#]/);
+	return queryStart === -1 ? value : value.slice(0, queryStart);
 }
 
 function isRecord(value: unknown): value is HttpExceptionPayload {
