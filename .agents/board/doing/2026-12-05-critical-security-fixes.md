@@ -105,4 +105,4 @@ sessions.revoked_at).
 
 Review: pending independent review (PR opened; not approved/ merged by this agent).
 
-Commit: see commit on branch grid/chat-9add514e.
+Commit: ae901a5 (fix(security): verify in-tenant refs, honor session revocation, strip query from error paths).
