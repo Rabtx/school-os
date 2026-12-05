@@ -115,7 +115,11 @@ function getErrorCode(statusCode: number): string {
 }
 
 function getRequestPath(request: Request): string {
-	return request.originalUrl || request.url;
+	// Strip query string and fragment: they can carry tokens, secrets, or personal
+	// data and must not leak into error responses or logs.
+	const raw = request.originalUrl || request.url || '';
+	const withoutQuery = raw.split('?', 1)[0];
+	return withoutQuery.split('#', 1)[0];
 }
 
 function isRecord(value: unknown): value is HttpExceptionPayload {
