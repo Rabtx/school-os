@@ -4,11 +4,13 @@ import { and, eq } from 'drizzle-orm';
 
 import { DatabaseService } from '@/database/database.service';
 import {
+	academicYears,
 	assessmentResults,
 	assessments,
 	type MembershipRecord,
 	sectionSubjects,
 	sections,
+	subjects as subjectsTable,
 } from '@/database/schema';
 import {
 	gradeFromPercentage,
@@ -204,6 +206,15 @@ export class GradebookService {
 			await this.requireSectionAccess(tenantId, membership, input.sectionId);
 		}
 
+		// Every referenced row must belong to this tenant before we insert a
+		// gradebook entry; a valid section check alone does not cover them.
+		await Promise.all([
+			this.assertStudentInTenant(tenantId, input.studentId),
+			this.assertSectionInTenant(tenantId, input.sectionId),
+			this.assertSubjectInTenant(tenantId, input.subjectId),
+			this.assertAcademicYearInTenant(tenantId, input.academicYearId),
+		]);
+
 		const percentage = input.totalMarks > 0 ? (input.obtainedMarks / input.totalMarks) * 100 : 0;
 
 		const entry = await this.gradebook.upsertEntry({
@@ -338,6 +349,49 @@ export class GradebookService {
 		}
 
 		return { synced };
+	}
+
+	private async assertStudentInTenant(tenantId: string, studentId: string) {
+		const student = await this.students.findStudentById(tenantId, studentId);
+		if (!student) {
+			throw new NotFoundException({ code: 'STUDENT_NOT_FOUND', message: 'Student not found' });
+		}
+	}
+
+	private async assertSectionInTenant(tenantId: string, sectionId: string) {
+		const [row] = await this.database.db
+			.select({ id: sections.id })
+			.from(sections)
+			.where(and(eq(sections.id, sectionId), eq(sections.tenantId, tenantId)))
+			.limit(1);
+		if (!row) {
+			throw new NotFoundException({ code: 'SECTION_NOT_FOUND', message: 'Section not found' });
+		}
+	}
+
+	private async assertSubjectInTenant(tenantId: string, subjectId: string) {
+		const [row] = await this.database.db
+			.select({ id: subjectsTable.id })
+			.from(subjectsTable)
+			.where(and(eq(subjectsTable.id, subjectId), eq(subjectsTable.tenantId, tenantId)))
+			.limit(1);
+		if (!row) {
+			throw new NotFoundException({ code: 'SUBJECT_NOT_FOUND', message: 'Subject not found' });
+		}
+	}
+
+	private async assertAcademicYearInTenant(tenantId: string, academicYearId: string) {
+		const [row] = await this.database.db
+			.select({ id: academicYears.id })
+			.from(academicYears)
+			.where(and(eq(academicYears.id, academicYearId), eq(academicYears.tenantId, tenantId)))
+			.limit(1);
+		if (!row) {
+			throw new NotFoundException({
+				code: 'ACADEMIC_YEAR_NOT_FOUND',
+				message: 'Academic year not found',
+			});
+		}
 	}
 
 	private async requireSectionAccess(

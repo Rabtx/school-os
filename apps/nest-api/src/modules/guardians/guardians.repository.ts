@@ -57,6 +57,21 @@ export class GuardiansRepository {
 		return row ?? null;
 	}
 
+	async findStudentInTenant(tenantId: string, studentId: string) {
+		const [row] = await this.database.db
+			.select({ id: students.id })
+			.from(students)
+			.where(
+				and(
+					eq(students.id, studentId),
+					eq(students.tenantId, tenantId),
+					isNull(students.deletedAt),
+				),
+			)
+			.limit(1);
+		return row ?? null;
+	}
+
 	async createGuardian(input: typeof guardians.$inferInsert) {
 		const [row] = await this.database.db.insert(guardians).values(input).returning();
 		return row;
@@ -144,6 +159,7 @@ export class GuardiansRepository {
 				and(
 					eq(guardians.tenantId, tenantId),
 					eq(guardians.membershipId, membershipId),
+					eq(students.tenantId, tenantId),
 					isNull(guardians.deletedAt),
 					isNull(students.deletedAt),
 				),
