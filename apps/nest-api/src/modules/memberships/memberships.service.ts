@@ -34,6 +34,18 @@ export class MembershipsService {
 		return rows.length > 0 ? rows.map((row) => row.role) : [primaryRole];
 	}
 
+	/** Verify a referenced membership belongs to the tenant before writing it. */
+	async requireMembershipInTenant(tenantId: string, membershipId: string) {
+		const membership = await this.memberships.findById(tenantId, membershipId);
+		if (!membership) {
+			throw new NotFoundException({
+				code: 'MEMBERSHIP_NOT_FOUND',
+				message: 'Membership not found',
+			});
+		}
+		return membership;
+	}
+
 	async requirePermission(userId: string, tenantId: string, permission: PermissionCode) {
 		const membership = await this.requireActiveMembership(userId, tenantId);
 		await this.permissions.ensureCacheFresh();
@@ -55,13 +67,7 @@ export class MembershipsService {
 	}
 
 	async addRole(tenantId: string, membershipId: string, role: MembershipRecord['role']) {
-		const membership = await this.memberships.findById(tenantId, membershipId);
-		if (!membership) {
-			throw new NotFoundException({
-				code: 'MEMBERSHIP_NOT_FOUND',
-				message: 'Membership not found',
-			});
-		}
+		await this.requireMembershipInTenant(tenantId, membershipId);
 		return this.memberships.addRole(membershipId, role);
 	}
 }

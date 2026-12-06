@@ -183,6 +183,51 @@ export class GradebookRepository {
 		return row ?? null;
 	}
 
+	async findSectionInTenant(tenantId: string, sectionId: string) {
+		const [row] = await this.database.db
+			.select({ id: sections.id })
+			.from(sections)
+			.where(
+				and(
+					eq(sections.id, sectionId),
+					eq(sections.tenantId, tenantId),
+					isNull(sections.deletedAt),
+				),
+			)
+			.limit(1);
+		return row ?? null;
+	}
+
+	async findSubjectInTenant(tenantId: string, subjectId: string) {
+		const [row] = await this.database.db
+			.select({ id: subjects.id })
+			.from(subjects)
+			.where(
+				and(
+					eq(subjects.id, subjectId),
+					eq(subjects.tenantId, tenantId),
+					isNull(subjects.deletedAt),
+				),
+			)
+			.limit(1);
+		return row ?? null;
+	}
+
+	async findAcademicYearInTenant(tenantId: string, academicYearId: string) {
+		const [row] = await this.database.db
+			.select({ id: academicYears.id })
+			.from(academicYears)
+			.where(
+				and(
+					eq(academicYears.id, academicYearId),
+					eq(academicYears.tenantId, tenantId),
+					isNull(academicYears.deletedAt),
+				),
+			)
+			.limit(1);
+		return row ?? null;
+	}
+
 	/** Tests and exams for one class subject that have left draft, oldest first. */
 	async listSectionSubjectAssessments(tenantId: string, sectionSubjectId: string) {
 		return this.database.db

@@ -44,6 +44,7 @@ export class GuardiansService {
 			tenantId,
 			PermissionCodes.GUARDIANS_WRITE,
 		);
+		await this.assertMembershipInTenant(tenantId, input.membershipId);
 		const guardian = await this.guardians.createGuardian(
 			this.normalizeGuardianInput(tenantId, input),
 		);
@@ -61,6 +62,7 @@ export class GuardiansService {
 			tenantId,
 			PermissionCodes.GUARDIANS_WRITE,
 		);
+		await this.assertMembershipInTenant(tenantId, input.membershipId);
 		const guardian = await this.guardians.updateGuardian(tenantId, guardianId, {
 			firstName: input.firstName?.trim(),
 			lastName: input.lastName?.trim(),
@@ -108,8 +110,13 @@ export class GuardiansService {
 			tenantId,
 			PermissionCodes.GUARDIANS_WRITE,
 		);
+		// Verify cross-tenant references in-tenant before any insert.
+		if (!(await this.guardians.studentExistsInTenant(tenantId, studentId))) {
+			throw new NotFoundException({ code: 'STUDENT_NOT_FOUND', message: 'Student not found' });
+		}
 		let guardianId = input.guardianId;
 		if (!guardianId && input.guardian) {
+			await this.assertMembershipInTenant(tenantId, input.guardian.membershipId);
 			const created = await this.guardians.createGuardian(
 				this.normalizeGuardianInput(tenantId, input.guardian),
 			);
@@ -160,6 +167,12 @@ export class GuardiansService {
 			tenant.membershipId,
 		);
 		return { children: rows.map(toPublicLinkedStudent) };
+	}
+
+	private async assertMembershipInTenant(tenantId: string, membershipId?: string | null) {
+		if (membershipId) {
+			await this.membershipAccess.requireMembershipInTenant(tenantId, membershipId);
+		}
 	}
 
 	private normalizeGuardianInput(tenantId: string, input: CreateGuardianInput) {

@@ -11,12 +11,14 @@ describe('MembershipsService', () => {
 	let repository: {
 		findActiveByTenantAndUser: ReturnType<typeof vi.fn>;
 		listRolesForMembership: ReturnType<typeof vi.fn>;
+		findById: ReturnType<typeof vi.fn>;
 	};
 
 	beforeEach(() => {
 		repository = {
 			findActiveByTenantAndUser: vi.fn(),
 			listRolesForMembership: vi.fn().mockResolvedValue([]),
+			findById: vi.fn(),
 		};
 		service = new MembershipsService(
 			repository as unknown as MembershipsRepository,
@@ -48,6 +50,36 @@ describe('MembershipsService', () => {
 		await expect(service.requireActiveMembership('user-1', 'tenant-2')).rejects.toBeInstanceOf(
 			NotFoundException,
 		);
+	});
+
+	it('requireMembershipInTenant returns membership when it belongs to the tenant', async () => {
+		repository.findById = vi.fn().mockResolvedValue({
+			id: 'membership-1',
+			tenantId: 'tenant-1',
+			userId: 'user-1',
+			role: 'parent' as const,
+			status: 'active' as const,
+		});
+
+		await expect(
+			service.requireMembershipInTenant('tenant-1', 'membership-1'),
+		).resolves.toMatchObject({
+			id: 'membership-1',
+			tenantId: 'tenant-1',
+		});
+	});
+
+	it('requireMembershipInTenant rejects cross-tenant or missing membership', async () => {
+		repository.findById = vi.fn().mockResolvedValue(null);
+
+		await expect(
+			service.requireMembershipInTenant('tenant-1', 'membership-other'),
+		).rejects.toMatchObject({
+			response: { code: 'MEMBERSHIP_NOT_FOUND' },
+		});
+		await expect(
+			service.requireMembershipInTenant('tenant-1', 'membership-other'),
+		).rejects.toBeInstanceOf(NotFoundException);
 	});
 
 	it('allows owner, principal, and admin to manage tenant', async () => {

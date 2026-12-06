@@ -115,7 +115,8 @@ function getErrorCode(statusCode: number): string {
 }
 
 function getRequestPath(request: Request): string {
-	return request.originalUrl || request.url;
+	// Strip the query string: it can carry secrets/PII into logs and error responses.
+	return (request.originalUrl || request.url).split('?')[0];
 }
 
 function isRecord(value: unknown): value is HttpExceptionPayload {
