@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 
 import { AccessScopeService } from '@/modules/access-scope/access-scope.service';
 import { PermissionCodes } from '@/modules/authorization/permission-codes';
+import { MembershipsRepository } from '@/modules/memberships/memberships.repository';
 import { MembershipsService } from '@/modules/memberships/memberships.service';
 import type { TenantContext } from '@/modules/tenants/tenant-context.types';
 import type {
@@ -22,6 +23,7 @@ export class GuardiansService {
 		private readonly guardians: GuardiansRepository,
 		private readonly membershipAccess: MembershipsService,
 		private readonly accessScope: AccessScopeService,
+		private readonly memberships: MembershipsRepository,
 	) {}
 
 	async listGuardians(userId: string, tenantId: string) {
@@ -44,6 +46,7 @@ export class GuardiansService {
 			tenantId,
 			PermissionCodes.GUARDIANS_WRITE,
 		);
+		await this.assertMembershipInTenant(tenantId, input.membershipId ?? null);
 		const guardian = await this.guardians.createGuardian(
 			this.normalizeGuardianInput(tenantId, input),
 		);
@@ -61,6 +64,9 @@ export class GuardiansService {
 			tenantId,
 			PermissionCodes.GUARDIANS_WRITE,
 		);
+		if (input.membershipId !== undefined) {
+			await this.assertMembershipInTenant(tenantId, input.membershipId ?? null);
+		}
 		const guardian = await this.guardians.updateGuardian(tenantId, guardianId, {
 			firstName: input.firstName?.trim(),
 			lastName: input.lastName?.trim(),
@@ -103,13 +109,22 @@ export class GuardiansService {
 		studentId: string,
 		input: LinkStudentGuardianInput,
 	) {
-		await this.membershipAccess.requirePermission(
+		const membership = await this.membershipAccess.requirePermission(
 			userId,
 			tenantId,
 			PermissionCodes.GUARDIANS_WRITE,
 		);
+		const student = await this.guardians.findStudentInTenant(tenantId, studentId);
+		if (!student) {
+			throw new NotFoundException({
+				code: 'STUDENT_NOT_FOUND',
+				message: 'Student not found',
+			});
+		}
+		await this.accessScope.requireStudentAccess(tenantId, membership, studentId);
 		let guardianId = input.guardianId;
 		if (!guardianId && input.guardian) {
+			await this.assertMembershipInTenant(tenantId, input.guardian.membershipId ?? null);
 			const created = await this.guardians.createGuardian(
 				this.normalizeGuardianInput(tenantId, input.guardian),
 			);
@@ -160,6 +175,18 @@ export class GuardiansService {
 			tenant.membershipId,
 		);
 		return { children: rows.map(toPublicLinkedStudent) };
+	}
+
+	/** `membershipId` must reference a membership in this tenant; never trust a cross-tenant id. */
+	private async assertMembershipInTenant(tenantId: string, membershipId: string | null) {
+		if (membershipId == null) return;
+		const membership = await this.memberships.findById(tenantId, membershipId);
+		if (!membership) {
+			throw new BadRequestException({
+				code: 'MEMBERSHIP_NOT_FOUND',
+				message: 'Membership not found in this tenant',
+			});
+		}
 	}
 
 	private normalizeGuardianInput(tenantId: string, input: CreateGuardianInput) {
