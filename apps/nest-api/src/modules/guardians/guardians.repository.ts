@@ -3,7 +3,7 @@ import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 
 import type { Database } from '@/database/database.service';
 import { DatabaseService } from '@/database/database.service';
-import { guardians, studentGuardians, students } from '@/database/schema';
+import { guardians, memberships, studentGuardians, students } from '@/database/schema';
 
 @Injectable()
 export class GuardiansRepository {
@@ -55,6 +55,30 @@ export class GuardiansRepository {
 			)
 			.limit(1);
 		return row ?? null;
+	}
+
+	async hasMembershipInTenant(tenantId: string, membershipId: string) {
+		const [row] = await this.database.db
+			.select({ id: memberships.id })
+			.from(memberships)
+			.where(and(eq(memberships.id, membershipId), eq(memberships.tenantId, tenantId)))
+			.limit(1);
+		return Boolean(row);
+	}
+
+	async hasStudentInTenant(tenantId: string, studentId: string) {
+		const [row] = await this.database.db
+			.select({ id: students.id })
+			.from(students)
+			.where(
+				and(
+					eq(students.id, studentId),
+					eq(students.tenantId, tenantId),
+					isNull(students.deletedAt),
+				),
+			)
+			.limit(1);
+		return Boolean(row);
 	}
 
 	async createGuardian(input: typeof guardians.$inferInsert) {

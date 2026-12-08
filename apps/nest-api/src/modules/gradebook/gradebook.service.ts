@@ -200,6 +200,8 @@ export class GradebookService {
 		const membership = await this.requireWrite(userId, tenantId);
 		const roles = await this.membershipAccess.listRoleCodes(membership.id, membership.role);
 
+		await this.requireReferencesInTenant(tenantId, input);
+
 		if (!hasManagementRole(roles)) {
 			await this.requireSectionAccess(tenantId, membership, input.sectionId);
 		}
@@ -338,6 +340,31 @@ export class GradebookService {
 		}
 
 		return { synced };
+	}
+
+	private async requireReferencesInTenant(tenantId: string, input: AddGradebookEntryInput) {
+		const [student, section, hasAcademicYear, subject] = await Promise.all([
+			this.students.findStudentById(tenantId, input.studentId),
+			this.staff.findSectionById(tenantId, input.sectionId),
+			this.gradebook.findAcademicYearInTenant(tenantId, input.academicYearId),
+			this.staff.findSubjectById(tenantId, input.subjectId),
+		]);
+
+		if (!student) {
+			throw new NotFoundException({ code: 'STUDENT_NOT_FOUND', message: 'Student not found' });
+		}
+		if (!section) {
+			throw new NotFoundException({ code: 'SECTION_NOT_FOUND', message: 'Section not found' });
+		}
+		if (!hasAcademicYear) {
+			throw new NotFoundException({
+				code: 'ACADEMIC_YEAR_NOT_FOUND',
+				message: 'Academic year not found',
+			});
+		}
+		if (!subject) {
+			throw new NotFoundException({ code: 'SUBJECT_NOT_FOUND', message: 'Subject not found' });
+		}
 	}
 
 	private async requireSectionAccess(

@@ -115,7 +115,9 @@ function getErrorCode(statusCode: number): string {
 }
 
 function getRequestPath(request: Request): string {
-	return request.originalUrl || request.url;
+	const url = request.originalUrl || request.url;
+	const queryStart = url.indexOf('?');
+	return queryStart === -1 ? url : url.slice(0, queryStart);
 }
 
 function isRecord(value: unknown): value is HttpExceptionPayload {

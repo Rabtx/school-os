@@ -111,6 +111,7 @@ export class GradebookRepository {
 			})
 			.onConflictDoUpdate({
 				target: [
+					gradebookEntries.tenantId,
 					gradebookEntries.studentId,
 					gradebookEntries.sectionId,
 					gradebookEntries.term,
@@ -129,6 +130,21 @@ export class GradebookRepository {
 			})
 			.returning();
 		return entry ?? null;
+	}
+
+	async findAcademicYearInTenant(tenantId: string, academicYearId: string) {
+		const [year] = await this.database.db
+			.select({ id: academicYears.id })
+			.from(academicYears)
+			.where(
+				and(
+					eq(academicYears.id, academicYearId),
+					eq(academicYears.tenantId, tenantId),
+					isNull(academicYears.deletedAt),
+				),
+			)
+			.limit(1);
+		return Boolean(year);
 	}
 
 	async listActiveEnrollmentsForSection(tenantId: string, sectionId: string) {
