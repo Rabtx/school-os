@@ -47,9 +47,10 @@ pub async fn require_jwt(
     Ok(next.run(req).await)
 }
 
-/// A token is only valid while its session row exists, is unexpired, and the
-/// account is still active. Without this, logout (which deletes the row) and
-/// deactivation would leave already-issued access tokens working until expiry.
+/// A token is only valid while its session row exists, is unexpired, is not
+/// revoked, and the account is still active. Without this, logout (which
+/// deletes or revokes the row) and deactivation would leave already-issued
+/// access tokens working until expiry.
 async fn is_session_active(pool: &PgPool, user_id: &str, session_id: &str) -> bool {
     let (Ok(user_uuid), Ok(session_uuid)) = (Uuid::parse_str(user_id), Uuid::parse_str(session_id))
     else {
@@ -60,7 +61,7 @@ async fn is_session_active(pool: &PgPool, user_id: &str, session_id: &str) -> bo
         SELECT u.is_active
         FROM sessions s
         JOIN users u ON u.id = s.user_id
-        WHERE s.id = $1 AND s.user_id = $2 AND s.expires_at > NOW()
+        WHERE s.id = $1 AND s.user_id = $2 AND s.expires_at > NOW() AND s.revoked_at IS NULL
         "#,
     )
     .bind(session_uuid)

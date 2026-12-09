@@ -57,6 +57,22 @@ export class GuardiansRepository {
 		return row ?? null;
 	}
 
+	/** Whether the student exists in this school (not soft-deleted), regardless of enrollment. */
+	async isStudentInTenant(tenantId: string, studentId: string) {
+		const [student] = await this.database.db
+			.select({ id: students.id })
+			.from(students)
+			.where(
+				and(
+					eq(students.id, studentId),
+					eq(students.tenantId, tenantId),
+					isNull(students.deletedAt),
+				),
+			)
+			.limit(1);
+		return Boolean(student);
+	}
+
 	async createGuardian(input: typeof guardians.$inferInsert) {
 		const [row] = await this.database.db.insert(guardians).values(input).returning();
 		return row;
@@ -98,6 +114,7 @@ export class GuardiansRepository {
 				and(
 					eq(studentGuardians.tenantId, tenantId),
 					eq(studentGuardians.studentId, studentId),
+					eq(guardians.tenantId, tenantId),
 					isNull(guardians.deletedAt),
 				),
 			);
@@ -125,6 +142,7 @@ export class GuardiansRepository {
 				and(
 					eq(studentGuardians.tenantId, tenantId),
 					eq(studentGuardians.guardianId, guardianId),
+					eq(students.tenantId, tenantId),
 					isNull(students.deletedAt),
 				),
 			);
@@ -144,6 +162,8 @@ export class GuardiansRepository {
 				and(
 					eq(guardians.tenantId, tenantId),
 					eq(guardians.membershipId, membershipId),
+					eq(studentGuardians.tenantId, tenantId),
+					eq(students.tenantId, tenantId),
 					isNull(guardians.deletedAt),
 					isNull(students.deletedAt),
 				),

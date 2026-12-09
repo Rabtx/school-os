@@ -58,7 +58,8 @@ export const gradebookEntries = pgTable(
 			table.term,
 		),
 		index('gradebook_entries_source_idx').on(table.source, table.sourceId),
-		uniqueIndex('gradebook_entries_student_section_term_subject_unique').on(
+		uniqueIndex('gradebook_entries_tenant_student_section_term_subject_unique').on(
+			table.tenantId,
 			table.studentId,
 			table.sectionId,
 			table.term,

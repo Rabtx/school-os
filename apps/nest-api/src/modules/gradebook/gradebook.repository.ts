@@ -111,6 +111,7 @@ export class GradebookRepository {
 			})
 			.onConflictDoUpdate({
 				target: [
+					gradebookEntries.tenantId,
 					gradebookEntries.studentId,
 					gradebookEntries.sectionId,
 					gradebookEntries.term,
