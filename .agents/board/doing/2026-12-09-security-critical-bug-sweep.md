@@ -181,4 +181,4 @@ are recorded here.
 
 **Review:** pending — PR opened; stop for independent review.
 
-**Commit:** `632624e8a2296e58a1b36f7a73558af61a2b844e` (card update commit follows).
+**Commit:** `632624e8a2296e58a1b36f7a73558af61a2b844e` (fix); `d405ce4` (card notes).
