@@ -179,6 +179,6 @@ are recorded here.
   provided no cross-tenant rows exist. No `backend-api.mdx` in this checkout. No schema/API
   contract docs changed.
 
-**Review:** pending — PR opened; stop for independent review.
+**Review:** pending — PR #154 (https://github.com/Rabtx/school-os/pull/154); stop for independent review.
 
 **Commit:** `632624e8a2296e58a1b36f7a73558af61a2b844e` (fix); `d405ce4` (card notes).
