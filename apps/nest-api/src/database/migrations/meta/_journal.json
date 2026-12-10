@@ -302,6 +302,13 @@
 			"when": 1787540000000,
 			"tag": "0042_ai_assistant",
 			"breakpoints": true
+		},
+		{
+			"idx": 45,
+			"version": "7",
+			"when": 1796876500000,
+			"tag": "0043_gradebook_tenant_conflict",
+			"breakpoints": true
 		}
 	]
 }

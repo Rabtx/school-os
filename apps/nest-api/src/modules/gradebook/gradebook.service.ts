@@ -10,6 +10,7 @@ import {
 	sectionSubjects,
 	sections,
 } from '@/database/schema';
+import { AcademicRepository } from '@/modules/academic/academic.repository';
 import {
 	gradeFromPercentage,
 	gradePointFromPercentage,
@@ -61,6 +62,7 @@ export class GradebookService {
 		private readonly students: StudentsRepository,
 		private readonly membershipAccess: MembershipsService,
 		private readonly accessScope: AccessScopeService,
+		private readonly academic: AcademicRepository,
 	) {}
 
 	async getGradebookGrid(
@@ -202,6 +204,29 @@ export class GradebookService {
 
 		if (!hasManagementRole(roles)) {
 			await this.requireSectionAccess(tenantId, membership, input.sectionId);
+		}
+
+		// FKs here are single-column; verify every reference is in this tenant before insert.
+		const [student, section, academicYear, subject] = await Promise.all([
+			this.students.findStudentById(tenantId, input.studentId),
+			this.staff.findSectionById(tenantId, input.sectionId),
+			this.academic.findAcademicYearById(tenantId, input.academicYearId),
+			this.staff.findSubjectById(tenantId, input.subjectId),
+		]);
+		if (!student) {
+			throw new NotFoundException({ code: 'STUDENT_NOT_FOUND', message: 'Student not found' });
+		}
+		if (!section) {
+			throw new NotFoundException({ code: 'SECTION_NOT_FOUND', message: 'Section not found' });
+		}
+		if (!academicYear) {
+			throw new NotFoundException({
+				code: 'ACADEMIC_YEAR_NOT_FOUND',
+				message: 'Academic year not found',
+			});
+		}
+		if (!subject) {
+			throw new NotFoundException({ code: 'SUBJECT_NOT_FOUND', message: 'Subject not found' });
 		}
 
 		const percentage = input.totalMarks > 0 ? (input.obtainedMarks / input.totalMarks) * 100 : 0;

@@ -44,6 +44,7 @@ export class GuardiansService {
 			tenantId,
 			PermissionCodes.GUARDIANS_WRITE,
 		);
+		if (input.membershipId) await this.requireMembershipInTenant(tenantId, input.membershipId);
 		const guardian = await this.guardians.createGuardian(
 			this.normalizeGuardianInput(tenantId, input),
 		);
@@ -61,6 +62,7 @@ export class GuardiansService {
 			tenantId,
 			PermissionCodes.GUARDIANS_WRITE,
 		);
+		if (input.membershipId) await this.requireMembershipInTenant(tenantId, input.membershipId);
 		const guardian = await this.guardians.updateGuardian(tenantId, guardianId, {
 			firstName: input.firstName?.trim(),
 			lastName: input.lastName?.trim(),
@@ -108,11 +110,14 @@ export class GuardiansService {
 			tenantId,
 			PermissionCodes.GUARDIANS_WRITE,
 		);
+		await this.requireStudentInTenant(tenantId, studentId);
 		let guardianId = input.guardianId;
 		if (!guardianId && input.guardian) {
-			const created = await this.guardians.createGuardian(
-				this.normalizeGuardianInput(tenantId, input.guardian),
-			);
+			const newGuardian = this.normalizeGuardianInput(tenantId, input.guardian);
+			if (newGuardian.membershipId) {
+				await this.requireMembershipInTenant(tenantId, newGuardian.membershipId);
+			}
+			const created = await this.guardians.createGuardian(newGuardian);
 			guardianId = created.id;
 		}
 		if (!guardianId) {
@@ -128,6 +133,8 @@ export class GuardiansService {
 				message: 'Guardian not found',
 			});
 		}
+		if (guardian.membershipId)
+			await this.requireMembershipInTenant(tenantId, guardian.membershipId);
 		const link = await this.guardians.linkStudentGuardian({
 			tenantId,
 			studentId,
@@ -160,6 +167,25 @@ export class GuardiansService {
 			tenant.membershipId,
 		);
 		return { children: rows.map(toPublicLinkedStudent) };
+	}
+
+	/** Cross-tenant references must never reach inserts: FKs here are single-column. */
+	private async requireMembershipInTenant(tenantId: string, membershipId: string) {
+		if (!(await this.guardians.hasMembershipInTenant(tenantId, membershipId))) {
+			throw new NotFoundException({
+				code: 'MEMBERSHIP_NOT_FOUND',
+				message: 'Membership not found',
+			});
+		}
+	}
+
+	private async requireStudentInTenant(tenantId: string, studentId: string) {
+		if (!(await this.guardians.hasStudentInTenant(tenantId, studentId))) {
+			throw new NotFoundException({
+				code: 'STUDENT_NOT_FOUND',
+				message: 'Student not found',
+			});
+		}
 	}
 
 	private normalizeGuardianInput(tenantId: string, input: CreateGuardianInput) {

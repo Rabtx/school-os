@@ -3,7 +3,7 @@ import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 
 import type { Database } from '@/database/database.service';
 import { DatabaseService } from '@/database/database.service';
-import { guardians, studentGuardians, students } from '@/database/schema';
+import { guardians, memberships, studentGuardians, students } from '@/database/schema';
 
 @Injectable()
 export class GuardiansRepository {
@@ -40,6 +40,30 @@ export class GuardiansRepository {
 				),
 			)
 			.orderBy(asc(guardians.lastName), asc(guardians.firstName));
+	}
+
+	async hasMembershipInTenant(tenantId: string, membershipId: string) {
+		const [row] = await this.database.db
+			.select({ id: memberships.id })
+			.from(memberships)
+			.where(and(eq(memberships.id, membershipId), eq(memberships.tenantId, tenantId)))
+			.limit(1);
+		return Boolean(row);
+	}
+
+	async hasStudentInTenant(tenantId: string, studentId: string) {
+		const [row] = await this.database.db
+			.select({ id: students.id })
+			.from(students)
+			.where(
+				and(
+					eq(students.id, studentId),
+					eq(students.tenantId, tenantId),
+					isNull(students.deletedAt),
+				),
+			)
+			.limit(1);
+		return Boolean(row);
 	}
 
 	async findGuardianById(tenantId: string, guardianId: string) {
@@ -98,6 +122,7 @@ export class GuardiansRepository {
 				and(
 					eq(studentGuardians.tenantId, tenantId),
 					eq(studentGuardians.studentId, studentId),
+					eq(guardians.tenantId, tenantId),
 					isNull(guardians.deletedAt),
 				),
 			);
@@ -144,6 +169,7 @@ export class GuardiansRepository {
 				and(
 					eq(guardians.tenantId, tenantId),
 					eq(guardians.membershipId, membershipId),
+					eq(students.tenantId, tenantId),
 					isNull(guardians.deletedAt),
 					isNull(students.deletedAt),
 				),
