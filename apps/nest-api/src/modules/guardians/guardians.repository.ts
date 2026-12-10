@@ -103,6 +103,22 @@ export class GuardiansRepository {
 			);
 	}
 
+	/** A student id from request input must name a live student in this tenant, not just any tenant. */
+	async findStudentInTenant(tenantId: string, studentId: string) {
+		const [row] = await this.database.db
+			.select({ id: students.id })
+			.from(students)
+			.where(
+				and(
+					eq(students.id, studentId),
+					eq(students.tenantId, tenantId),
+					isNull(students.deletedAt),
+				),
+			)
+			.limit(1);
+		return Boolean(row);
+	}
+
 	async linkStudentGuardian(input: typeof studentGuardians.$inferInsert) {
 		const [row] = await this.database.db.insert(studentGuardians).values(input).returning();
 		return row;
@@ -125,6 +141,7 @@ export class GuardiansRepository {
 				and(
 					eq(studentGuardians.tenantId, tenantId),
 					eq(studentGuardians.guardianId, guardianId),
+					eq(students.tenantId, tenantId),
 					isNull(students.deletedAt),
 				),
 			);
@@ -144,6 +161,7 @@ export class GuardiansRepository {
 				and(
 					eq(guardians.tenantId, tenantId),
 					eq(guardians.membershipId, membershipId),
+					eq(students.tenantId, tenantId),
 					isNull(guardians.deletedAt),
 					isNull(students.deletedAt),
 				),
