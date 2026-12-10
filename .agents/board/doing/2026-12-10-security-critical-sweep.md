@@ -58,4 +58,7 @@ non-tenant-scoped gradebook conflict key.
 ## Resolution
 
 Code and regression tests added. In-range security updates for cross-spawn, DOMPurify, node-forge,
-terser and ws. Commit + PR pending review; no unrelated findings changed.
+terser and ws. PR #155 opened for independent review; no unrelated findings changed.
+
+Commit: 8f53b46
+PR: https://github.com/Rabtx/school-os/pull/155
