@@ -115,7 +115,9 @@ function getErrorCode(statusCode: number): string {
 }
 
 function getRequestPath(request: Request): string {
-	return request.originalUrl || request.url;
+	// Strip query strings and fragments: callers can put tokens/secrets there and this value is
+	// returned in `path` and written to 500 logs. Never echo or log query parameters.
+	return (request.originalUrl || request.url).split(/[?#]/, 1)[0] ?? '';
 }
 
 function isRecord(value: unknown): value is HttpExceptionPayload {

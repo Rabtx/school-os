@@ -48,7 +48,15 @@ export class GradebookRepository {
 			.from(gradebookEntries)
 			.innerJoin(students, eq(gradebookEntries.studentId, students.id))
 			.innerJoin(subjects, eq(gradebookEntries.subjectId, subjects.id))
-			.where(and(...conditions, isNull(students.deletedAt), isNull(subjects.deletedAt)))
+			.where(
+				and(
+					...conditions,
+					eq(students.tenantId, tenantId),
+					eq(subjects.tenantId, tenantId),
+					isNull(students.deletedAt),
+					isNull(subjects.deletedAt),
+				),
+			)
 			.orderBy(students.lastName, students.firstName, subjects.code);
 	}
 
@@ -72,7 +80,16 @@ export class GradebookRepository {
 			.innerJoin(subjects, eq(gradebookEntries.subjectId, subjects.id))
 			.innerJoin(sections, eq(gradebookEntries.sectionId, sections.id))
 			.innerJoin(academicYears, eq(gradebookEntries.academicYearId, academicYears.id))
-			.where(and(...conditions, isNull(subjects.deletedAt), isNull(sections.deletedAt)))
+			.where(
+				and(
+					...conditions,
+					eq(subjects.tenantId, tenantId),
+					eq(sections.tenantId, tenantId),
+					eq(academicYears.tenantId, tenantId),
+					isNull(subjects.deletedAt),
+					isNull(sections.deletedAt),
+				),
+			)
 			.orderBy(subjects.code);
 	}
 
@@ -144,6 +161,7 @@ export class GradebookRepository {
 					eq(enrollments.tenantId, tenantId),
 					eq(enrollments.sectionId, sectionId),
 					eq(enrollments.status, 'active'),
+					eq(students.tenantId, tenantId),
 					isNull(enrollments.deletedAt),
 					isNull(students.deletedAt),
 				),
