@@ -40,3 +40,6 @@ homework-submission reads must filter joined rows by tenant.
 ## Resolution
 
 Extras-only PR opened from current main; #156 closed as superseded by #146 + this PR.
+
+Commit: 31ac459
+PR: https://github.com/Rabtx/school-os/pull/158
