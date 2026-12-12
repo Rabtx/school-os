@@ -98,6 +98,7 @@ export class GuardiansRepository {
 				and(
 					eq(studentGuardians.tenantId, tenantId),
 					eq(studentGuardians.studentId, studentId),
+					eq(guardians.tenantId, tenantId),
 					isNull(guardians.deletedAt),
 				),
 			);
@@ -161,6 +162,7 @@ export class GuardiansRepository {
 				and(
 					eq(guardians.tenantId, tenantId),
 					eq(guardians.membershipId, membershipId),
+					eq(studentGuardians.tenantId, tenantId),
 					eq(students.tenantId, tenantId),
 					isNull(guardians.deletedAt),
 					isNull(students.deletedAt),
