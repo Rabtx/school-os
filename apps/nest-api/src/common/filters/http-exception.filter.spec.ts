@@ -17,15 +17,18 @@ function buildHost(originalUrl: string) {
 }
 
 describe('HttpExceptionFilter path handling', () => {
-	it('strips the query string (which can carry tokens) from `path`', () => {
+	it('strips query and fragment data (which can carry tokens) from `path`', () => {
 		const filter = new HttpExceptionFilter();
-		const { host, json } = buildHost('/api/v1/auth/invites/preview?token=secret-invite-token');
+		const { host, json } = buildHost(
+			'/api/v1/auth/invites/preview?token=secret-invite-token#secret-fragment',
+		);
 
 		filter.catch(new Error('boom'), host);
 
 		const body = json.mock.calls[0]?.[0] as { path: string };
 		expect(body.path).toBe('/api/v1/auth/invites/preview');
 		expect(JSON.stringify(body)).not.toContain('secret-invite-token');
+		expect(JSON.stringify(body)).not.toContain('secret-fragment');
 	});
 
 	it('does not log query parameters on a 500', () => {
