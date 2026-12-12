@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
 import { GuardiansService } from './guardians.service';
@@ -7,10 +7,16 @@ function buildService(overrides?: {
 	findStudentInTenant?: ReturnType<typeof vi.fn>;
 	findGuardianById?: ReturnType<typeof vi.fn>;
 	linkStudentGuardian?: ReturnType<typeof vi.fn>;
+	createGuardian?: ReturnType<typeof vi.fn>;
+	updateGuardian?: ReturnType<typeof vi.fn>;
+	membershipExistsInTenant?: ReturnType<typeof vi.fn>;
 }) {
 	const guardians = {
 		findStudentInTenant: overrides?.findStudentInTenant ?? vi.fn().mockResolvedValue(true),
 		findGuardianById: overrides?.findGuardianById ?? vi.fn().mockResolvedValue({ id: 'g-1' }),
+		createGuardian:
+			overrides?.createGuardian ?? vi.fn().mockResolvedValue({ id: 'g-created', firstName: 'A' }),
+		updateGuardian: overrides?.updateGuardian ?? vi.fn().mockResolvedValue({ id: 'g-1' }),
 		linkStudentGuardian:
 			overrides?.linkStudentGuardian ??
 			vi.fn().mockResolvedValue({
@@ -25,6 +31,8 @@ function buildService(overrides?: {
 	};
 	const membershipAccess = {
 		requirePermission: vi.fn().mockResolvedValue({ id: 'm-1', tenantId: 't-1', role: 'principal' }),
+		membershipExistsInTenant:
+			overrides?.membershipExistsInTenant ?? vi.fn().mockResolvedValue(true),
 	};
 	const accessScope = {};
 	const service = new GuardiansService(
@@ -75,5 +83,35 @@ describe('GuardiansService.linkStudentGuardian tenant isolation', () => {
 			expect.objectContaining({ tenantId: 't-1', studentId: 's-1', guardianId: 'g-1' }),
 		);
 		expect(result.link.studentId).toBe('s-1');
+	});
+});
+
+describe('GuardiansService membership tenant isolation', () => {
+	it('rejects createGuardian membershipId from another tenant', async () => {
+		const membershipExistsInTenant = vi.fn().mockResolvedValue(false);
+		const createGuardian = vi.fn();
+		const { service } = buildService({ membershipExistsInTenant, createGuardian });
+
+		await expect(
+			service.createGuardian('user-1', 't-1', {
+				firstName: 'A',
+				lastName: 'B',
+				membershipId: 'm-other',
+			}),
+		).rejects.toBeInstanceOf(BadRequestException);
+		expect(membershipExistsInTenant).toHaveBeenCalledWith('t-1', 'm-other');
+		expect(createGuardian).not.toHaveBeenCalled();
+	});
+
+	it('rejects updateGuardian membershipId from another tenant', async () => {
+		const membershipExistsInTenant = vi.fn().mockResolvedValue(false);
+		const updateGuardian = vi.fn();
+		const { service } = buildService({ membershipExistsInTenant, updateGuardian });
+
+		await expect(
+			service.updateGuardian('user-1', 't-1', 'g-1', { membershipId: 'm-other' }),
+		).rejects.toBeInstanceOf(BadRequestException);
+		expect(membershipExistsInTenant).toHaveBeenCalledWith('t-1', 'm-other');
+		expect(updateGuardian).not.toHaveBeenCalled();
 	});
 });

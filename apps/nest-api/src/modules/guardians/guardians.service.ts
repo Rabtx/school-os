@@ -44,9 +44,7 @@ export class GuardiansService {
 			tenantId,
 			PermissionCodes.GUARDIANS_WRITE,
 		);
-		const guardian = await this.guardians.createGuardian(
-			this.normalizeGuardianInput(tenantId, input),
-		);
+		const guardian = await this.createGuardianRecord(tenantId, input);
 		return { guardian: toPublicGuardian(guardian) };
 	}
 
@@ -75,7 +73,9 @@ export class GuardiansService {
 			country: input.country?.trim(),
 			occupation: input.occupation?.trim(),
 			preferredChannel: input.preferredChannel,
-			membershipId: input.membershipId,
+			...(input.membershipId !== undefined
+				? { membershipId: await this.resolveMembershipId(tenantId, input.membershipId) }
+				: {}),
 		});
 		if (!guardian) {
 			throw new NotFoundException({
@@ -118,9 +118,7 @@ export class GuardiansService {
 		}
 		let guardianId = input.guardianId;
 		if (!guardianId && input.guardian) {
-			const created = await this.guardians.createGuardian(
-				this.normalizeGuardianInput(tenantId, input.guardian),
-			);
+			const created = await this.createGuardianRecord(tenantId, input.guardian);
 			guardianId = created.id;
 		}
 		if (!guardianId) {
@@ -170,10 +168,33 @@ export class GuardiansService {
 		return { children: rows.map(toPublicLinkedStudent) };
 	}
 
+	/** Create a guardian row, verifying any linked membership belongs to the tenant. */
+	private async createGuardianRecord(tenantId: string, input: CreateGuardianInput) {
+		const membershipId = await this.resolveMembershipId(tenantId, input.membershipId ?? null);
+		return this.guardians.createGuardian({
+			...this.normalizeGuardianInput(tenantId, input),
+			membershipId,
+		});
+	}
+
+	private async resolveMembershipId(
+		tenantId: string,
+		membershipId: string | null | undefined,
+	): Promise<string | null> {
+		if (membershipId === null || membershipId === undefined) return null;
+		const exists = await this.membershipAccess.membershipExistsInTenant(tenantId, membershipId);
+		if (!exists) {
+			throw new BadRequestException({
+				code: 'MEMBERSHIP_NOT_FOUND',
+				message: 'Membership not found in tenant',
+			});
+		}
+		return membershipId;
+	}
+
 	private normalizeGuardianInput(tenantId: string, input: CreateGuardianInput) {
 		return {
 			tenantId,
-			membershipId: input.membershipId ?? null,
 			firstName: input.firstName.trim(),
 			lastName: input.lastName.trim(),
 			email: input.email?.trim() ?? null,
