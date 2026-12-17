@@ -10,6 +10,9 @@ SELECT id, id, name, slug FROM public.tenants WHERE slug IN ('rls-fixture-a', 'r
 
 \ir policies.sql
 
+CREATE ROLE school_os_fixture_login LOGIN NOSUPERUSER NOBYPASSRLS;
+GRANT school_os_tenant_runtime TO school_os_fixture_login;
+SET LOCAL SESSION AUTHORIZATION school_os_fixture_login;
 SET LOCAL ROLE school_os_tenant_runtime;
 DO $checks$
 DECLARE
