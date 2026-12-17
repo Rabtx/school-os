@@ -1,0 +1,38 @@
+# Rahl staging only. Keep the current Render service and URL.
+# Keep this Blueprint on a manual sync; the deployed application tracks main.
+services:
+  - type: web
+    name: rahl
+    runtime: docker
+    plan: free
+    region: ohio
+    repo: https://github.com/Rabtx/school-os
+    branch: main
+    autoDeployTrigger: commit
+    dockerfilePath: ./apps/nest-api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/v1/health
+    envVars:
+      # Supply a rotated disposable staging database in Render, never in Git.
+      - key: DATABASE_URL
+        sync: false
+      - key: NODE_ENV
+        value: production
+      - key: RUN_MIGRATIONS
+        value: "true"
+      - key: DATABASE_POOL_MAX
+        value: "10"
+      - key: TRUST_PROXY
+        value: "true"
+      - key: COOKIE_SAME_SITE
+        value: none
+      - key: AUTH_DEV_EXPOSE_CODES
+        value: "false"
+      - key: JWT_ACCESS_EXPIRES_IN
+        value: 15m
+      - key: APP_NAME
+        value: Rahl
+      - key: JWT_SECRET
+        generateValue: true
+      - key: AUTH_TOKEN_SECRET
+        generateValue: true
