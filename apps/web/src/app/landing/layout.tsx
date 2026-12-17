@@ -1,43 +1,34 @@
 import type { Metadata } from "next";
-import { JetBrains_Mono, Playfair_Display, Plus_Jakarta_Sans } from "next/font/google";
-import { cn } from "@/lib/utils";
-import { atlasThemeScript, SITE } from "@/modules/landing";
-import "@/modules/landing/styles/landing.css";
+import { Playfair_Display, Plus_Jakarta_Sans } from "next/font/google";
+import type { ReactNode } from "react";
 
 const jakarta = Plus_Jakarta_Sans({
 	subsets: ["latin"],
-	variable: "--font-jakarta",
+	variable: "--rahl-sans",
 	display: "swap",
 });
 
 const playfair = Playfair_Display({
 	subsets: ["latin"],
-	variable: "--font-playfair",
+	style: "italic",
+	variable: "--rahl-editorial",
 	display: "swap",
 });
 
-const jetbrains = JetBrains_Mono({
-	subsets: ["latin"],
-	variable: "--font-jetbrains",
-	display: "swap",
-});
+const title = "Rahl — The school day, in focus";
+const description =
+	"Rahl is an open-source school operating system for attendance, student records, and classroom work.";
 
 export const metadata: Metadata = {
-	title: SITE.title,
-	description: SITE.description,
+	title: { absolute: title },
+	description,
+	icons: { icon: "/brand/rahl/favicon.svg" },
 	openGraph: {
-		title: SITE.title,
-		description: SITE.description,
-		images: [{ url: "/brand/school-os-mark.png", alt: "School OS" }],
+		title,
+		description,
 	},
 };
 
-export default function LandingLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-	return (
-		<>
-			{/* Apply the stored landing theme before paint to avoid a flash. */}
-			<script dangerouslySetInnerHTML={{ __html: atlasThemeScript }} />
-			<div className={cn(jakarta.variable, playfair.variable, jetbrains.variable)}>{children}</div>
-		</>
-	);
+export default function LandingLayout({ children }: Readonly<{ children: ReactNode }>) {
+	return <div className={`${jakarta.variable} ${playfair.variable}`}>{children}</div>;
 }
