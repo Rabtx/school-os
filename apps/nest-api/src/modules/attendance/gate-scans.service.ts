@@ -57,13 +57,13 @@ export class GateScansService {
 			: (await this.students.findStudentByCode(tenantId, scan.studentCode ?? ''))?.id;
 		if (!studentId) return 'unknown_student';
 
-		const studentClass = await this.attendanceService.findStudentClass(tenantId, studentId);
-		if (!studentClass) return 'not_enrolled';
-
 		const local = localClock(scannedAt, clock.timeZone);
+		const section = await this.attendanceService.findGateScanSection(tenantId, studentId, local.date);
+		if (!section) return 'not_enrolled';
+
 		const session = await this.attendance.findOrCreateClassSession(
 			tenantId,
-			{ id: studentClass.sectionId, campusId: studentClass.campusId },
+			{ id: section.id, campusId: section.campusId },
 			local.date,
 		);
 		return this.attendance.recordGateScan({

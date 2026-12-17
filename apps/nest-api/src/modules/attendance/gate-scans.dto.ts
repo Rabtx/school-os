@@ -32,5 +32,6 @@ export type GateScanResult =
 	| 'recorded'
 	| 'duplicate'
 	| 'unknown_student'
+	/** No unambiguous enrollment for the scan date; reconcile rather than changing attendance. */
 	| 'not_enrolled'
 	| 'out_of_range';

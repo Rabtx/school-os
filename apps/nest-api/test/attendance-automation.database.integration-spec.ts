@@ -186,6 +186,7 @@ describe('attendance rules on a schedule (database)', () => {
 				studentId: row!.id,
 				sectionId,
 				academicYearId: year!.id,
+				enrolledOn: '2026-08-01',
 			});
 		}
 
@@ -358,6 +359,70 @@ describe('attendance rules on a schedule (database)', () => {
 			at('10:30'),
 		);
 		expect(resent.results).toEqual([{ scanId: 'scan-1', result: 'duplicate' }]);
+	});
+
+	it('does not assign an offline scan to an enrollment starting after the school-local scan date', async () => {
+		const [oldSection] = await database.db
+			.select()
+			.from(sections)
+			.where(eq(sections.id, sectionId));
+		const [transferStudent] = await database.db
+			.insert(students)
+			.values({ tenantId, campusId, studentCode: 'S-transfer', firstName: 'Ayan', lastName: 'Khan' })
+			.returning();
+		await studentsRepository.createEnrollmentAtomic({
+			tenantId,
+			studentId: transferStudent!.id,
+			sectionId,
+			academicYearId: oldSection!.academicYearId,
+			enrolledOn: '2026-08-01',
+			status: 'transferred',
+		});
+		const [laterSection] = await database.db
+			.insert(sections)
+			.values({
+				tenantId,
+				campusId,
+				classId: oldSection!.classId,
+				academicYearId: oldSection!.academicYearId,
+				name: '7-C',
+			})
+			.returning();
+		await studentsRepository.createEnrollmentAtomic({
+			tenantId,
+			studentId: transferStudent!.id,
+			academicYearId: oldSection!.academicYearId,
+			sectionId: laterSection!.id,
+			enrolledOn: '2026-12-04',
+			status: 'active',
+		});
+
+		const result = await gateScans.record(
+			'user',
+			tenantId,
+			{
+				scans: [
+					{
+						scanId: 'offline-before-transfer',
+						studentId: transferStudent!.id,
+						scannedAt: at('09:50', '2026-12-03').toISOString(),
+						direction: 'in',
+					},
+					{
+						scanId: 'after-transfer',
+						studentId: transferStudent!.id,
+						scannedAt: at('00:30', '2026-12-04').toISOString(),
+						direction: 'out',
+					},
+				],
+			},
+			at('10:00', '2026-12-04'),
+		);
+		expect(result.results).toEqual([
+			{ scanId: 'offline-before-transfer', result: 'not_enrolled' },
+			{ scanId: 'after-transfer', result: 'recorded' },
+		]);
+		expect(await markOf(transferStudent!.id, '2026-12-03')).toBeNull();
 	});
 
 	it('leaves a day alone when nobody in the school was marked', async () => {
