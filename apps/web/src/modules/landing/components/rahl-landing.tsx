@@ -1,341 +1,189 @@
 import Image from "next/image";
 import Link from "next/link";
-import { RahlRoles } from "./rahl-roles";
-import styles from "../styles/rahl.module.css";
-
-const repository = "https://github.com/Rabtx/school-os";
-
-const register = [
-	{ initials: "AR", name: "Areeba R.", className: "7A", status: "Present", time: "08:12" },
-	{ initials: "SK", name: "Sami K.", className: "7A", status: "Present", time: "08:18" },
-	{ initials: "NA", name: "Noor A.", className: "7B", status: "Late", time: "08:37" },
-] as const;
-
-const steps = [
-	{
-		title: "At the gate",
-		description: "Scan a student’s QR card and log the arrival against their school record.",
-		icon: "scan",
-	},
-	{
-		title: "In the classroom",
-		description: "Open the class roster, take roll, and save attendance without another register.",
-		icon: "list",
-	},
-	{
-		title: "At the front office",
-		description: "See who’s present, absent, or late in the school’s attendance report.",
-		icon: "chart",
-	},
-] as const;
-
-const questions = [
-	{
-		question: "Do we need a dedicated scanner?",
-		answer:
-			"No. Start with student QR cards and a compatible device with a camera. Teachers can also mark classroom attendance from their roster.",
-	},
-	{
-		question: "What can families see?",
-		answer:
-			"The web parent view brings together attendance, homework, and each linked child’s student ID card.",
-	},
-	{
-		question: "Are WhatsApp arrival alerts live?",
-		answer:
-			"No. QR check-ins and attendance views are available; automatic WhatsApp arrival alerts are still being tested.",
-	},
-	{
-		question: "Can we self-host Rahl?",
-		answer:
-			"Yes. The source and deployment guides are public. You can inspect the code and run it on your own infrastructure.",
-	},
-] as const;
-
-type IconName = "arrow" | "down" | "external" | "check" | "scan" | "list" | "chart" | "plus";
-
-function Icon({ name }: { name: IconName }) {
-	const paths: Record<IconName, string> = {
-		arrow: "M3.5 10h12.8m-4.8-4.5L16 10l-4.5 4.5",
-		down: "M10 3.5v12.8m-4.5-4.8L10 16l4.5-4.5",
-		external: "M6 14 14 6m-6 0h6v6",
-		check: "m5 10 3 3 7-7",
-		scan: "M7 3.75H4.75a1 1 0 0 0-1 1V7m12.5 0V4.75a1 1 0 0 0-1-1H13M3.75 13v2.25a1 1 0 0 0 1 1H7m6 0h2.25a1 1 0 0 0 1-1V13M3 10h14",
-		list: "M8 5.5h8M8 10h8M8 14.5h8M4 5.5h.1M4 10h.1M4 14.5h.1",
-		chart: "M4 4v11a1 1 0 0 0 1 1h11M8 12V9m3.5 3V7m3.5 5V5",
-		plus: "M10 5v10m-5-5h10",
-	};
-
-	return (
-		<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" focusable="false">
-			<path
-				d={paths[name]}
-				stroke="currentColor"
-				strokeWidth="1.6"
-				strokeLinecap="round"
-				strokeLinejoin="round"
-			/>
-		</svg>
-	);
-}
-
-function Brand({ dark = false }: { dark?: boolean }) {
-	const type = dark ? "dark" : "light";
-
-	return (
-		<Link href="/landing" className={styles.brand} aria-label="Rahl home">
-			<Image
-				src={`/brand/rahl/rahl-lockup-${type}.svg`}
-				alt=""
-				width={112}
-				height={36}
-				unoptimized
-			/>
-		</Link>
-	);
-}
-
-function PrimaryLink() {
-	return (
-		<Link href="/register" className={styles.primaryButton}>
-			Create an account <Icon name="arrow" />
-		</Link>
-	);
-}
-
-function AttendancePreview() {
-	return (
-		<figure className={styles.preview} aria-labelledby="rahl-preview-caption">
-			<div className={styles.previewBackdrop} aria-hidden="true" />
-			<div className={styles.previewMeta}>
-				<span className={styles.previewIndex}>01 / THE MORNING REGISTER</span>
-				<span>ILLUSTRATIVE DATA</span>
-			</div>
-			<div className={styles.sheet}>
-				<div className={styles.sheetTop}>
-					<span className={styles.sheetSchool}>
-						<Image
-							src="/brand/rahl/rahl-mark-light.svg"
-							alt=""
-							width={18}
-							height={15}
-							unoptimized
-						/>
-						Juniper School
-					</span>
-					<span className={styles.sheetTime}>MON · 08:42</span>
-				</div>
-				<div className={styles.sheetBody}>
-					<h2>Today’s attendance</h2>
-					<div className={styles.sheetStatistics}>
-						<div>
-							<strong>28</strong>
-							<span>Present</span>
-						</div>
-						<div>
-							<strong>2</strong>
-							<span>Late</span>
-						</div>
-						<div>
-							<strong>1</strong>
-							<span>Absent</span>
-						</div>
-					</div>
-					<div className={styles.sheetBar} aria-hidden="true">
-						<i />
-						<i />
-						<i />
-					</div>
-					<table className={styles.register}>
-						<thead>
-							<tr>
-								<th scope="col">Student</th>
-								<th scope="col">Status</th>
-								<th scope="col">Time</th>
-							</tr>
-						</thead>
-						<tbody>
-							{register.map(({ initials, name, className, status, time }) => (
-								<tr key={name}>
-									<td aria-label={`${name}, class ${className}`}>
-										<div className={styles.student}>
-											<span className={styles.initials} aria-hidden="true">
-												{initials}
-											</span>
-											<span>
-												{name} <small>{className}</small>
-											</span>
-										</div>
-									</td>
-									<td>
-										<span className={styles.status} data-late={status === "Late"}>
-											{status}
-										</span>
-									</td>
-									<td>{time}</td>
-								</tr>
-							))}
-						</tbody>
-					</table>
-				</div>
-			</div>
-			<div className={styles.stamp}>
-				<span className={styles.stampIcon}>
-					<Icon name="check" />
-				</span>
-				<div>
-					<strong>Gate check-in saved</strong>
-					<span>08:42 · Main gate</span>
-				</div>
-			</div>
-			<figcaption id="rahl-preview-caption" className={styles.previewCaption}>
-				Sample school, fictional student records.
-			</figcaption>
-		</figure>
-	);
-}
+import { SchoolDayPreview } from "./school-day-preview";
 
 export function RahlLanding() {
 	return (
-		<div className={styles.site}>
-			<a href="#main" className={styles.skipLink}>
+		<div className="rahl-concept">
+			<a className="skip-link" href="#landing-main">
 				Skip to content
 			</a>
-			<header className={styles.header}>
-				<div className={`${styles.shell} ${styles.headerInner}`}>
-					<Brand />
-					<nav className={styles.nav} aria-label="Main navigation">
-						<a href="#product">How it works</a>
-						<a href="#why">Who it’s for</a>
-						<a href="#faq">FAQ</a>
-					</nav>
-					<Link href="/login" className={styles.signIn}>
-						Sign in <Icon name="arrow" />
-					</Link>
+			<header>
+				<div className="top">
+					<a href="https://github.com/Rabtx/school-os">
+						Open-source school software <span aria-hidden="true">↗</span>
+					</a>
 				</div>
+				<nav className="wrap" aria-label="Main navigation">
+					<Link className="lockup" href="/landing" aria-label="Rahl home">
+						<Image
+							src="/brand/rahl/rahl-lockup-light.svg"
+							width={105}
+							height={34}
+							alt="Rahl"
+							priority
+						/>
+					</Link>
+					<div className="nav-main">
+						<a href="#product">Product</a>
+						<a href="#how">How it works</a>
+						<a href="https://github.com/Rabtx/school-os">Open source</a>
+					</div>
+					<div className="nav-end">
+						<Link href="/login">Sign in</Link>
+						<Link className="button" href="/register">
+							Get started <span aria-hidden="true">↗</span>
+						</Link>
+					</div>
+				</nav>
 			</header>
-			<main id="main" tabIndex={-1}>
-				<section className={`${styles.shell} ${styles.hero}`} aria-labelledby="rahl-title">
-					<div className={styles.heroCopy}>
-						<p className={styles.eyebrow}>
-							<span /> THE SCHOOL OPERATING SYSTEM
-						</p>
-						<h1 id="rahl-title">
-							The school day,
-							<br />
-							<em>in focus.</em>
+			<main id="landing-main" tabIndex={-1}>
+				<section className="hero" aria-labelledby="page-title">
+					<div className="intro">
+						<div className="eyebrow">School operations</div>
+						<h1 id="page-title">
+							<span>One place to run</span>
+							<span>the school day.</span>
 						</h1>
-						<p className={styles.intro}>
-							From the first gate scan to the last roll call. Attendance, student records, and
-							classroom work in one place for your school.
+						<p className="sub">
+							From the first scan at the gate to the last assignment, Rahl keeps attendance, school
+							records, and homework together.
 						</p>
-						<div className={styles.heroLinks}>
-							<PrimaryLink />
-							<a className={styles.textLink} href="#product">
-								See how it works <Icon name="down" />
+						<div className="actions">
+							<Link className="button" href="/register">
+								Set up your school <span aria-hidden="true">↗</span>
+							</Link>
+							<a className="quiet" href="#how">
+								See how it works <span aria-hidden="true">↓</span>
 							</a>
 						</div>
-						<p className={styles.heroNote}>Open source. Built for private schools.</p>
 					</div>
-					<AttendancePreview />
-				</section>
-
-				<section
-					id="product"
-					className={`${styles.shell} ${styles.workflow}`}
-					aria-labelledby="rahl-workflow"
-				>
-					<p className={styles.sectionLabel}>01 / ATTENDANCE</p>
-					<h2 id="rahl-workflow">
-						One attendance record.
-						<br className={styles.desktopBreak} /> From gate to classroom.
-					</h2>
-					<ol className={styles.steps}>
-						{steps.map(({ title, description, icon }, i) => (
-							<li key={title}>
-								<div className={styles.stepTop}>
-									<span className={styles.stepIcon}>
-										<Icon name={icon} />
-									</span>
-									<span className={styles.stepIndex}>0{i + 1}</span>
+					<div id="product" className="gallery wrap" aria-label="Illustrative product views">
+						<div className="tile gate">
+							<div className="mini idcard">
+								<div className="idhead">
+									<strong>Juniper School</strong>
+									<Image src="/brand/rahl/rahl-mark-light.svg" width={22} height={18} alt="" />
 								</div>
-								<h3>{title}</h3>
-								<p>{description}</p>
-							</li>
-						))}
-					</ol>
-				</section>
-
-				<section id="why" className={styles.rolesBand} aria-labelledby="rahl-roles">
-					<div className={styles.shell}>
-						<div id="capabilities" className={styles.roleIntro}>
-							<div>
-								<p className={styles.sectionLabel}>02 / THE PEOPLE BEHIND THE DAY</p>
-								<h2 id="rahl-roles">
-									The same school.
-									<br className={styles.desktopBreak} /> A view for each role.
-								</h2>
+								<div className="idbody">
+									<div className="avatar">AM</div>
+									<div>
+										<b>Ari M.</b>
+										<span className="tiny">Grade 6 · Student ID</span>
+									</div>
+								</div>
+								<svg className="qr" viewBox="0 0 40 40" aria-hidden="true">
+									<g fill="#20211b">
+										<path
+											fillRule="evenodd"
+											d="M1 1h13v13H1zM4 4v7h7V4zM26 1h13v13H26zM29 4v7h7V4zM1 26h13v13H1zM4 29v7h7v-7z"
+										/>
+										<path d="M6 6h3v3H6zm25 0h3v3h-3zM6 31h3v3H6zm11-29h5v6h-5zm0 8h7v4h-7zm-2 7h5v7h-5zm8-2h4v5h-4zm6 2h8v4h-8zM3 17h8v5H3zm17 7h7v5h-7zm10 0h7v6h-7zm-14 8h5v6h-5zm9 0h6v4h-6zm8 1h6v6h-6z" />
+									</g>
+								</svg>
 							</div>
-							<p>
-								School leaders, teachers, and families each need a different answer. Give them a
-								view of the information they use.
-							</p>
+							<div className="mini scan">
+								<span className="check">✓</span>
+								<div>
+									<b>Arrival recorded</b>
+									<span className="tiny">North gate · 7:54 AM</span>
+								</div>
+							</div>
+							<div className="label">
+								<i>1</i> Gate check-in
+							</div>
 						</div>
-						<RahlRoles />
+						<div className="tile roll">
+							<div className="mini attendance">
+								<div className="minihead">
+									<b>Class register</b>
+									<span className="date">Grade 6A</span>
+								</div>
+								<div className="r">
+									Ari M.<em>Present</em>
+								</div>
+								<div className="r">
+									Sam R.<em>Present</em>
+								</div>
+								<div className="r">
+									Noor K.<em className="late">Late</em>
+								</div>
+								<div className="save">Roll saved</div>
+							</div>
+							<div className="label">
+								<i>2</i> Classroom attendance
+							</div>
+						</div>
+						<div className="tile plan">
+							<div className="sheets">
+								<div className="sheet back"></div>
+								<div className="sheet">
+									<h3>Class planner</h3>
+									<div className="days">
+										<span>
+											MON<b>14</b>
+										</span>
+										<span>
+											TUE<b>15</b>
+										</span>
+										<span>
+											WED<b>16</b>
+										</span>
+									</div>
+									<div className="task">Math · Fractions quiz</div>
+									<span className="tiny">Wed 16 · Grade 6A</span>
+								</div>
+							</div>
+							<div className="label">
+								<i>3</i> Class planning
+							</div>
+						</div>
+						<div className="tile family">
+							<div className="phone">
+								<div className="ph-title">
+									<Image src="/brand/rahl/rahl-mark-light.svg" width={22} height={18} alt="" />
+									<span>Juniper School</span>
+								</div>
+								<h3>Homework</h3>
+								<span className="tiny">Grade 6A · This week</span>
+								<div className="ph-home">
+									Read chapter 4<span className="tiny">English · Due tomorrow</span>
+								</div>
+								<div className="ph-home">
+									Practice fractions<span className="tiny">Math · Due Friday</span>
+								</div>
+							</div>
+							<div className="label">
+								<i>4</i> Family portal
+							</div>
+						</div>
 					</div>
+					<div className="gallery-note">Illustrative views with sample school records.</div>
 				</section>
-
-				<section id="faq" className={`${styles.shell} ${styles.faq}`} aria-labelledby="rahl-faq">
-					<div>
-						<p className={styles.sectionLabel}>03 / GOOD TO KNOW</p>
-						<h2 id="rahl-faq">
-							Before the
-							<br className={styles.desktopBreak} /> first bell.
+				<section className="work wrap" id="how" aria-labelledby="workflow-title">
+					<div className="intro">
+						<div className="eyebrow">How it works</div>
+						<h2 id="workflow-title">
+							From the gate
+							<br />
+							to the front office.
 						</h2>
+						<p className="sub">
+							Teachers take roll. The office sees the school-wide picture without collecting another
+							register.
+						</p>
 					</div>
-					<div className={styles.questions}>
-						{questions.map(({ question, answer }) => (
-							<details key={question}>
-								<summary>
-									{question}
-									<Icon name="plus" />
-								</summary>
-								<p>{answer}</p>
-							</details>
-						))}
-					</div>
-				</section>
-
-				<section id="pricing" className={styles.closing} aria-labelledby="rahl-closing">
-					<div className={`${styles.shell} ${styles.closingInner}`}>
-						<div>
-							<p className={styles.sectionLabel}>START SMALL</p>
-							<h2 id="rahl-closing">Start with one class.</h2>
-							<p>Try a morning’s roll call before you roll it out to the rest of the school.</p>
-						</div>
-						<div className={styles.closingActions}>
-							<PrimaryLink />
-							<Link className={styles.textLink} href="/pricing">
-								View pricing <Icon name="arrow" />
-							</Link>
-						</div>
-					</div>
+					<SchoolDayPreview />
 				</section>
 			</main>
-			<footer id="deploy" className={styles.footer}>
-				<div id="customers" className={`${styles.shell} ${styles.footerInner}`}>
-					<div className={styles.footerBrand}>
-						<Brand dark />
-						<span>Open-source school software by RabtX.</span>
-					</div>
-					<nav className={styles.footerNav} aria-label="Footer navigation">
-						<Link href="/about">About</Link>
-						<Link href="/pricing">Pricing</Link>
-						<Link href="/login">Sign in</Link>
-						<a href={repository}>
-							GitHub <Icon name="external" />
-						</a>
-					</nav>
+			<footer className="wrap">
+				<span>Rahl · Open-source school software</span>
+				<div className="foot-links">
+					<Link href="/about">About</Link>
+					<Link href="/pricing">Pricing</Link>
+					<a href="https://github.com/Rabtx/school-os">
+						GitHub <span aria-hidden="true">↗</span>
+					</a>
 				</div>
 			</footer>
 		</div>
