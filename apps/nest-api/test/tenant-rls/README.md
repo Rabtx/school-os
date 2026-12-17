@@ -30,7 +30,7 @@ HTTP test or proof of coverage for every repository.
    transactions after narrowly authorized job discovery.
 3. Replace the shared DatabaseService.db access on scoped paths with a
    transaction on the dedicated pool. Only accept the tenant ID resolved by
-   the server from an active membership. With Drizzle's sql tag:
+   the server from an active membership. Use the opt-in `createAttendanceTenantRuntime` helper with a separate TLS URL. It is not wired into any endpoint or configuration by default. The helper implements this Drizzle pattern:
 
    ```ts
    return tenantDb.transaction(async (tx) => {
