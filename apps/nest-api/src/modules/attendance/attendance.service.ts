@@ -357,6 +357,25 @@ export class AttendanceService {
 		return previous;
 	}
 
+	/** Gate scans can arrive late; never use a class that started after the scan date. */
+	async findGateScanSection(tenantId: string, studentId: string, scanDate: string) {
+		// Enrollment rows have a start date, but no authoritative end date. Do not infer
+		// that a transferred or withdrawn student was still enrolled on the scan date.
+		const candidates = (await this.students.listEnrollments(tenantId, { studentId })).filter(
+			(row) => row.enrolledOn <= scanDate,
+		);
+		const latest = candidates.at(-1);
+		if (
+			!latest ||
+			latest.status !== 'active' ||
+			candidates.at(-2)?.enrolledOn === latest.enrolledOn ||
+			candidates.some((row) => row.id !== latest.id && row.status === 'active')
+		) {
+			return null;
+		}
+		return this.academic.findSectionById(tenantId, latest.sectionId);
+	}
+
 	/** The class a student is in now, for leave requests. Null when not actively enrolled. */
 	async findStudentClass(tenantId: string, studentId: string) {
 		const [student] = await this.students.findStudentsByIds(tenantId, [studentId]);
