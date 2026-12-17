@@ -219,6 +219,7 @@ export function AttendancePage() {
 	const [statusFilter, setStatusFilter] = useState<AttendanceStatusFilter>("all");
 	const [search, setSearch] = useState("");
 	const [scanMode, setScanMode] = useState(false);
+	const [pendingScanIds, setPendingScanIds] = useState<ReadonlySet<string>>(() => new Set());
 	const [lastScanResult, setLastScanResult] = useState<ScanResult | null>(null);
 	const [highlightStudentId, setHighlightStudentId] = useState<string | null>(null);
 	const [message, setMessage] = useState<string | null>(null);
@@ -291,6 +292,8 @@ export function AttendancePage() {
 				existing[mark.studentId] = mark.status;
 			}
 			setSavedMarks(existing);
+			setPendingScanIds(new Set());
+			setLastScanResult(null);
 			setMarkDraft(existing);
 			setStudentContext(new Map(result.students.map((row) => [row.studentId, row])));
 			setMarkedAt(markedAtByStudent(result.marks));
@@ -380,9 +383,23 @@ export function AttendancePage() {
 		return rosterIds.filter((id) => {
 			const draft = markDraft[id] ?? "unknown";
 			const baseline = savedMarks[id] ?? "present";
-			return draft !== baseline;
+			return draft !== baseline || pendingScanIds.has(id);
 		}).length;
-	}, [rosterIds, markDraft, savedMarks]);
+	}, [rosterIds, markDraft, savedMarks, pendingScanIds]);
+
+	useEffect(() => {
+		if (unsavedCount === 0) return;
+		const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+			event.preventDefault();
+			event.returnValue = true;
+		};
+		window.addEventListener("beforeunload", warnBeforeUnload);
+		return () => window.removeEventListener("beforeunload", warnBeforeUnload);
+	}, [unsavedCount]);
+
+	function confirmDiscardRollCall() {
+		return unsavedCount === 0 || window.confirm("Discard unsaved roll call changes?");
+	}
 
 	const loadSessionForSelection = useCallback(async (): Promise<boolean> => {
 		if (!sectionId) {
@@ -517,6 +534,7 @@ export function AttendancePage() {
 	}
 
 	function handleScanDecode(rawValue: string) {
+		if (markAttendance.isPending || isSwitchingSession) return;
 		const code = rawValue.trim().toLowerCase();
 		if (!code) return;
 		const student = rosterStudents.find(
@@ -530,15 +548,19 @@ export function AttendancePage() {
 			});
 			return;
 		}
-		const alreadyPresent = markDraft[student.id] === "present";
+		const alreadySaved = savedMarks[student.id] === "present" && markDraft[student.id] === "present";
 		setMarkDraft((current) => ({ ...current, [student.id]: "present" }));
 		setHighlightStudentId(student.id);
-		if (alreadyPresent) {
+		if (alreadySaved) {
 			scanFeedback.alreadyMarked();
-			setLastScanResult({ message: `${student.fullName} already marked present`, tone: "already" });
+			setLastScanResult({ message: `${student.fullName} already saved as present`, tone: "already" });
 		} else {
+			setPendingScanIds((current) => new Set([...current, student.id]));
 			scanFeedback.success();
-			setLastScanResult({ message: `Marked ${student.fullName} present`, tone: "success" });
+			setLastScanResult({
+				message: `${student.fullName} present in draft · Save roll call to confirm`,
+				tone: "success",
+			});
 		}
 		window.setTimeout(() => setHighlightStudentId(null), 1200);
 	}
@@ -575,7 +597,9 @@ export function AttendancePage() {
 				}
 				return next;
 			});
-			setSavedMarks(Object.fromEntries(rosterIds.map((id) => [id, markDraft[id] ?? "present"])));
+			setSavedMarks(Object.fromEntries(saved.marks.map((mark) => [mark.studentId, mark.status])));
+			setPendingScanIds(new Set());
+			setLastScanResult(null);
 			setMessage("Attendance saved · parent alerts will queue when enabled");
 		} catch (err) {
 			setError(err instanceof Error ? err.message : "Could not save attendance");
@@ -618,7 +642,7 @@ export function AttendancePage() {
 				<form
 					onSubmit={(event) => {
 						event.preventDefault();
-						void loadSessionForSelection();
+						if (confirmDiscardRollCall()) void loadSessionForSelection();
 					}}
 					className="flex flex-wrap items-center gap-2 px-4 py-2.5 text-[13px] sm:px-6"
 				>
@@ -627,7 +651,9 @@ export function AttendancePage() {
 							id="attendance-section"
 							aria-label="Class"
 							value={sectionId}
-							onValueChange={setSectionId}
+							onValueChange={(value) => {
+								if (value !== sectionId && confirmDiscardRollCall()) setSectionId(value);
+							}}
 							nullable
 							placeholder={isTeacherScoped ? "Your homeroom" : "Select"}
 							items={sectionSelectItems}
@@ -638,7 +664,9 @@ export function AttendancePage() {
 						<DatePicker
 							id="attendance-date"
 							value={sessionDate}
-							onValueChange={setSessionDate}
+							onValueChange={(value) => {
+								if (value !== sessionDate && confirmDiscardRollCall()) setSessionDate(value);
+							}}
 							className={PILL_CONTROL}
 						/>
 					</FilterPill>
