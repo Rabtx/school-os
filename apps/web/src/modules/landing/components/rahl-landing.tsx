@@ -2,6 +2,27 @@ import Image from "next/image";
 import Link from "next/link";
 import { SchoolDayPreview } from "./school-day-preview";
 
+function Arrow({ down = false }: { down?: boolean }) {
+	return (
+		<svg
+			aria-hidden="true"
+			width="13"
+			height="13"
+			viewBox="0 0 16 16"
+			fill="none"
+			style={{ flexShrink: 0, display: "inline-block", verticalAlign: "middle" }}
+		>
+			<path
+				d={down ? "M8 2.5v10.75m-4-4 4 4 4-4" : "M4 12l8-8M5 4h7v7"}
+				stroke="currentColor"
+				strokeWidth="1.5"
+				strokeLinecap="round"
+				strokeLinejoin="round"
+			/>
+		</svg>
+	);
+}
+
 export function RahlLanding() {
 	return (
 		<div className="rahl-concept">
@@ -11,7 +32,7 @@ export function RahlLanding() {
 			<header>
 				<div className="top">
 					<a href="https://github.com/Rabtx/school-os">
-						Open-source school software <span aria-hidden="true">↗</span>
+						Open-source school software <Arrow />
 					</a>
 				</div>
 				<nav className="wrap" aria-label="Main navigation">
@@ -32,7 +53,7 @@ export function RahlLanding() {
 					<div className="nav-end">
 						<Link href="/login">Sign in</Link>
 						<Link className="button" href="/register">
-							Get started <span aria-hidden="true">↗</span>
+							Get started <Arrow />
 						</Link>
 					</div>
 				</nav>
@@ -51,10 +72,10 @@ export function RahlLanding() {
 						</p>
 						<div className="actions">
 							<Link className="button" href="/register">
-								Set up your school <span aria-hidden="true">↗</span>
+								Set up your school <Arrow />
 							</Link>
 							<a className="quiet" href="#how">
-								See how it works <span aria-hidden="true">↓</span>
+								See how it works <Arrow down />
 							</a>
 						</div>
 					</div>
@@ -182,7 +203,7 @@ export function RahlLanding() {
 					<Link href="/about">About</Link>
 					<Link href="/pricing">Pricing</Link>
 					<a href="https://github.com/Rabtx/school-os">
-						GitHub <span aria-hidden="true">↗</span>
+						GitHub <Arrow />
 					</a>
 				</div>
 			</footer>
