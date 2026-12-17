@@ -1,5 +1,5 @@
-import { AgentHome } from "@/modules/landing";
+import { RahlLanding } from "@/modules/landing/components/rahl-landing";
 
 export default function LandingRoute() {
-	return <AgentHome />;
+	return <RahlLanding />;
 }
